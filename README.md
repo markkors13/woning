@@ -1,0 +1,36 @@
+# Woning
+
+Home Assistant-integratie met een eigen zijbalkpaneel voor het hele huis, in
+dezelfde stijl als de Laadplanner, Warmtepomp en Zonnepanelen. Vervangt het
+Lovelace-dashboard "Dashboard" (zonder de huishoudelijke apparaten) en het
+dashboard "Ventilatie".
+
+## Paneel
+
+- **Overzicht**:
+  - weer buiten en de temperatuur binnen, met de verwachting voor vijf dagen
+    en de eerstvolgende ophaaldag van het afval;
+  - energie voor vandaag, deze week, maand of dit jaar: hoeveel er verbruikt
+    is, waar het vandaan kwam (zon of net) en waar het naartoe ging
+    (verwarming, warm water, koelen, auto, overig);
+  - zonnepanelen, warmtepomp en laden, elk met een link naar het eigen paneel
+    als dat geïnstalleerd is.
+- **Ventilatie**: de huidige stand van de WTW (laag, midden, hoog), knoppen om
+  die te wijzigen, de luchtkwaliteit en de stand over de afgelopen 24 uur.
+- **Verlichting**: de lampen uit de verlichtingssectie van "Mijn woning", met
+  aan/uit, helderheid en een knop om alles uit te zetten.
+
+## Ventilatie
+
+De stand komt uit twee relais: "midden" aan is midden, "hoog" aan is hoog,
+geen van beide is laag. Bij het wisselen zet het paneel eerst het andere relais
+uit, zodat ze nooit allebei aan staan. Dat is hetzelfde als de scènes
+`scene.wtw_low`, `scene.wtw_medium` en `scene.wtw_hard`.
+
+## Installeren
+
+Kopieer `custom_components/woning` naar `config/custom_components`, herstart
+Home Assistant en voeg de integratie toe via Settings → Devices & services →
+Add integration → Woning. De entiteiten en lampen zijn vooraf ingevuld; in de
+opties van de integratie kun je ze wijzigen of leegmaken om een onderdeel te
+verbergen.

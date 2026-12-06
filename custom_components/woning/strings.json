@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Woning is already configured."
+    },
+    "error": {
+      "entiteit_onbekend": "This entity does not exist in Home Assistant."
+    },
+    "step": {
+      "user": {
+        "title": "Set up Woning",
+        "description": "Choose the entities shown in the panel. Every field is optional; leave one empty to hide that part. The ventilation level is low when neither relay is on.",
+        "data": {
+          "weer": "Weather",
+          "buiten": "Outdoor temperature (sensor)",
+          "binnen": "Indoor temperature (sensor)",
+          "afval": "Waste collection calendar",
+          "energie_afname": "Energy: grid import (kWh)",
+          "energie_teruglevering": "Energy: grid export (kWh)",
+          "energie_zon": "Energy: solar production (kWh)",
+          "energie_verwarming": "Energy: heating (kWh)",
+          "energie_warm_water": "Energy: hot water (kWh)",
+          "energie_koelen": "Energy: cooling (kWh)",
+          "energie_auto": "Energy: car charging (kWh)",
+          "zon_vermogen": "Solar power (sensor, W)",
+          "thuisverbruik": "Home consumption (sensor, W)",
+          "net_vermogen": "Grid power (sensor, W, positive = import)",
+          "zon_verwacht": "Solar forecast today (kWh)",
+          "wp_status": "Heat pump: status",
+          "wp_vermogen": "Heat pump: power (W)",
+          "wp_compressor": "Heat pump: compressor speed",
+          "boiler": "Hot water cylinder temperature",
+          "auto_verbonden": "Car connected (binary sensor)",
+          "auto_laadt": "Car charging (binary sensor)",
+          "auto_soc": "Car state of charge (%)",
+          "auto_bereik": "Car range",
+          "auto_laadvermogen": "Charging power",
+          "sessie_energie": "Last session: energy",
+          "sessie_zon": "Last session: solar share (%)",
+          "sessie_prijs_kwh": "Last session: price per kWh",
+          "sessie_kosten": "Last session: cost",
+          "wtw_midden": "Ventilation relay 'medium' (switch)",
+          "wtw_hoog": "Ventilation relay 'high' (switch)",
+          "co2": "Air quality: CO2 (sensor)",
+          "tvoc": "Air quality: TVOC (sensor)",
+          "lampen": "Lights for the Lighting tab (in this order)"
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "entiteit_onbekend": "This entity does not exist in Home Assistant."
+    },
+    "step": {
+      "init": {
+        "title": "Woning options",
+        "description": "Choose the entities shown in the panel. Every field is optional; leave one empty to hide that part. The ventilation level is low when neither relay is on.",
+        "data": {
+          "weer": "Weather",
+          "buiten": "Outdoor temperature (sensor)",
+          "binnen": "Indoor temperature (sensor)",
+          "afval": "Waste collection calendar",
+          "energie_afname": "Energy: grid import (kWh)",
+          "energie_teruglevering": "Energy: grid export (kWh)",
+          "energie_zon": "Energy: solar production (kWh)",
+          "energie_verwarming": "Energy: heating (kWh)",
+          "energie_warm_water": "Energy: hot water (kWh)",
+          "energie_koelen": "Energy: cooling (kWh)",
+          "energie_auto": "Energy: car charging (kWh)",
+          "zon_vermogen": "Solar power (sensor, W)",
+          "thuisverbruik": "Home consumption (sensor, W)",
+          "net_vermogen": "Grid power (sensor, W, positive = import)",
+          "zon_verwacht": "Solar forecast today (kWh)",
+          "wp_status": "Heat pump: status",
+          "wp_vermogen": "Heat pump: power (W)",
+          "wp_compressor": "Heat pump: compressor speed",
+          "boiler": "Hot water cylinder temperature",
+          "auto_verbonden": "Car connected (binary sensor)",
+          "auto_laadt": "Car charging (binary sensor)",
+          "auto_soc": "Car state of charge (%)",
+          "auto_bereik": "Car range",
+          "auto_laadvermogen": "Charging power",
+          "sessie_energie": "Last session: energy",
+          "sessie_zon": "Last session: solar share (%)",
+          "sessie_prijs_kwh": "Last session: price per kWh",
+          "sessie_kosten": "Last session: cost",
+          "wtw_midden": "Ventilation relay 'medium' (switch)",
+          "wtw_hoog": "Ventilation relay 'high' (switch)",
+          "co2": "Air quality: CO2 (sensor)",
+          "tvoc": "Air quality: TVOC (sensor)",
+          "lampen": "Lights for the Lighting tab (in this order)"
+        }
+      }
+    }
+  }
+}

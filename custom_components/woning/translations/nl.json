@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Woning is al ingesteld."
+    },
+    "error": {
+      "entiteit_onbekend": "Deze entiteit bestaat niet in Home Assistant."
+    },
+    "step": {
+      "user": {
+        "title": "Woning instellen",
+        "description": "Kies de entiteiten die het paneel toont. Alle velden zijn optioneel; laat er een leeg om dat onderdeel te verbergen. De ventilatie staat op laag als geen van beide relais aan is.",
+        "data": {
+          "weer": "Weer",
+          "buiten": "Buitentemperatuur (sensor)",
+          "binnen": "Binnentemperatuur (sensor)",
+          "afval": "Afvalkalender",
+          "energie_afname": "Energie: afname net (kWh)",
+          "energie_teruglevering": "Energie: teruglevering (kWh)",
+          "energie_zon": "Energie: zonne-opbrengst (kWh)",
+          "energie_verwarming": "Energie: verwarming (kWh)",
+          "energie_warm_water": "Energie: warm water (kWh)",
+          "energie_koelen": "Energie: koelen (kWh)",
+          "energie_auto": "Energie: auto laden (kWh)",
+          "zon_vermogen": "Zonnevermogen (sensor, W)",
+          "thuisverbruik": "Thuisverbruik (sensor, W)",
+          "net_vermogen": "Netvermogen (sensor, W, positief = afname)",
+          "zon_verwacht": "Zonneprognose vandaag (kWh)",
+          "wp_status": "Warmtepomp: status",
+          "wp_vermogen": "Warmtepomp: vermogen (W)",
+          "wp_compressor": "Warmtepomp: compressortoerental",
+          "boiler": "Boilertemperatuur",
+          "auto_verbonden": "Auto aangesloten (binary sensor)",
+          "auto_laadt": "Auto laadt (binary sensor)",
+          "auto_soc": "Accu auto (%)",
+          "auto_bereik": "Bereik auto",
+          "auto_laadvermogen": "Laadvermogen",
+          "sessie_energie": "Laatste sessie: geladen",
+          "sessie_zon": "Laatste sessie: aandeel zon (%)",
+          "sessie_prijs_kwh": "Laatste sessie: prijs per kWh",
+          "sessie_kosten": "Laatste sessie: kosten",
+          "wtw_midden": "Ventilatierelais 'midden' (switch)",
+          "wtw_hoog": "Ventilatierelais 'hoog' (switch)",
+          "co2": "Luchtkwaliteit: CO2 (sensor)",
+          "tvoc": "Luchtkwaliteit: TVOC (sensor)",
+          "lampen": "Lampen voor het tabblad Verlichting (in deze volgorde)"
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "entiteit_onbekend": "Deze entiteit bestaat niet in Home Assistant."
+    },
+    "step": {
+      "init": {
+        "title": "Opties Woning",
+        "description": "Kies de entiteiten die het paneel toont. Alle velden zijn optioneel; laat er een leeg om dat onderdeel te verbergen. De ventilatie staat op laag als geen van beide relais aan is.",
+        "data": {
+          "weer": "Weer",
+          "buiten": "Buitentemperatuur (sensor)",
+          "binnen": "Binnentemperatuur (sensor)",
+          "afval": "Afvalkalender",
+          "energie_afname": "Energie: afname net (kWh)",
+          "energie_teruglevering": "Energie: teruglevering (kWh)",
+          "energie_zon": "Energie: zonne-opbrengst (kWh)",
+          "energie_verwarming": "Energie: verwarming (kWh)",
+          "energie_warm_water": "Energie: warm water (kWh)",
+          "energie_koelen": "Energie: koelen (kWh)",
+          "energie_auto": "Energie: auto laden (kWh)",
+          "zon_vermogen": "Zonnevermogen (sensor, W)",
+          "thuisverbruik": "Thuisverbruik (sensor, W)",
+          "net_vermogen": "Netvermogen (sensor, W, positief = afname)",
+          "zon_verwacht": "Zonneprognose vandaag (kWh)",
+          "wp_status": "Warmtepomp: status",
+          "wp_vermogen": "Warmtepomp: vermogen (W)",
+          "wp_compressor": "Warmtepomp: compressortoerental",
+          "boiler": "Boilertemperatuur",
+          "auto_verbonden": "Auto aangesloten (binary sensor)",
+          "auto_laadt": "Auto laadt (binary sensor)",
+          "auto_soc": "Accu auto (%)",
+          "auto_bereik": "Bereik auto",
+          "auto_laadvermogen": "Laadvermogen",
+          "sessie_energie": "Laatste sessie: geladen",
+          "sessie_zon": "Laatste sessie: aandeel zon (%)",
+          "sessie_prijs_kwh": "Laatste sessie: prijs per kWh",
+          "sessie_kosten": "Laatste sessie: kosten",
+          "wtw_midden": "Ventilatierelais 'midden' (switch)",
+          "wtw_hoog": "Ventilatierelais 'hoog' (switch)",
+          "co2": "Luchtkwaliteit: CO2 (sensor)",
+          "tvoc": "Luchtkwaliteit: TVOC (sensor)",
+          "lampen": "Lampen voor het tabblad Verlichting (in deze volgorde)"
+        }
+      }
+    }
+  }
+}
