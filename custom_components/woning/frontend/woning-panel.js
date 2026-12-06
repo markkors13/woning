@@ -182,6 +182,7 @@ class WoningPanel extends HTMLElement {
     if (eerste) {
       this._bouw();
       this._laad();
+      this._laadStart();
       return;
     }
     if (this._herladen && hass.connected !== false) {
@@ -513,6 +514,14 @@ class WoningPanel extends HTMLElement {
       case "opties":
         this._navigeer("/config/integrations/integration/woning");
         break;
+      case "start-aan":
+      case "start-uit":
+        this._zetStart("gebruiker", doel.dataset.actie === "start-aan");
+        break;
+      case "start-systeem-aan":
+      case "start-systeem-uit":
+        this._zetStart("systeem", doel.dataset.actie === "start-systeem-aan");
+        break;
       case "vernieuw":
         this._laad();
         this._laadTab(true);
@@ -624,7 +633,78 @@ class WoningPanel extends HTMLElement {
   // -- Overzicht ------------------------------------------------------------
 
   _overzicht() {
-    return [this._nuKaart(), this._energieKaart(), `<section class="raster twee">${this._zonKaart()}${this._wpKaart()}</section>`, this._laadKaart()].join("");
+    return [this._nuKaart(), this._energieKaart(), `<section class="raster twee">${this._zonKaart()}${this._wpKaart()}</section>`, this._laadKaart(), this._startKaart()].join("");
+  }
+
+  // -- Startpagina ----------------------------------------------------------
+  // Home Assistant biedt een eigen paneel niet aan als startpagina, maar
+  // accepteert het wel: default_panel in de frontendgegevens ("core") van
+  // de gebruiker, of systeembreed.
+
+  get _url() {
+    return this._panel?.url_path || "woning";
+  }
+
+  async _laadStart() {
+    const lees = (type) => this._hass.callWS({ type, key: "core" }).then((r) => r?.value || {}, () => null);
+    const [gebruiker, systeem] = await Promise.all([lees("frontend/get_user_data"), lees("frontend/get_system_data")]);
+    this._startData = { gebruiker, systeem };
+    this._achtergrondRender();
+  }
+
+  _startpagina() {
+    const g = this._hass?.userData?.default_panel ?? this._startData?.gebruiker?.default_panel;
+    const s = this._hass?.systemData?.default_panel ?? this._startData?.systeem?.default_panel;
+    return { gebruiker: g || null, systeem: s || null, actief: g || s || null };
+  }
+
+  async _zetStart(soort, aan) {
+    const type = soort === "systeem" ? "frontend/set_system_data" : "frontend/set_user_data";
+    this._bezig.add("start");
+    this._render();
+    try {
+      const huidig = (await this._hass.callWS({ type: type.replace("set_", "get_"), key: "core" }))?.value || {};
+      const nieuw = { ...huidig };
+      if (aan) nieuw.default_panel = this._url;
+      else delete nieuw.default_panel;
+      await this._hass.callWS({ type, key: "core", value: nieuw });
+      this._startData = { ...this._startData, [soort]: nieuw };
+      this._startFout = null;
+    } catch (err) {
+      this._startFout = foutTekst(err);
+    }
+    this._bezig.delete("start");
+    this._render();
+  }
+
+  _startKaart() {
+    if (!this._startData) return "";
+    const { gebruiker, systeem, actief } = this._startpagina();
+    const admin = this._hass?.user?.is_admin;
+    const bezig = this._bezig.has("start") ? "disabled" : "";
+    const knop = (actie, tekst, licht = false) => `<button class="knop${licht ? " licht" : ""}" data-actie="${actie}" ${bezig}>${tekst}</button>`;
+    let tekst;
+    const knoppen = [];
+    if (gebruiker === this._url) {
+      tekst = "Woning opent als je startpagina.";
+      knoppen.push(knop("start-uit", "Niet meer als startpagina", true));
+    } else if (!gebruiker && systeem === this._url) {
+      tekst = "Woning is de startpagina voor iedereen.";
+    } else {
+      tekst = "Open Home Assistant voortaan op deze pagina.";
+      knoppen.push(knop("start-aan", "Maak mijn startpagina"));
+    }
+    if (admin) {
+      if (systeem === this._url) knoppen.push(knop("start-systeem-uit", "Niet meer voor iedereen", true));
+      else knoppen.push(knop("start-systeem-aan", "Voor iedereen", true));
+    }
+    if (actief === this._url && !knoppen.length) return "";
+    return `<section class="kaart">
+      <h2>Startpagina</h2>
+      <p class="sub">${tekst}${gebruiker && gebruiker !== this._url ? " Nu opent Home Assistant op een ander dashboard; dat wordt hiermee vervangen." : ""}</p>
+      ${this._startFout ? `<p class="sub fout">Opslaan mislukt: ${esc(this._startFout)}</p>` : ""}
+      <div class="knoppen">${knoppen.join("")}</div>
+    </section>`;
   }
 
   _nuKaart() {
@@ -1024,6 +1104,7 @@ const CSS = `
     box-shadow: var(--ha-card-box-shadow, none);
   }
   .kaart.waarschuwing { border-color: var(--warning-color, #e6a100); }
+  .sub.fout { color: var(--error-color, #db4437); }
   .label { font-size: 12px; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .label.boven { margin-top: 12px; }
   .sub { font-size: 13px; color: var(--secondary-text-color); margin: 4px 0 0; line-height: 1.4; }

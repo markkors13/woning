@@ -34,3 +34,12 @@ Home Assistant en voeg de integratie toe via Settings → Devices & services →
 Add integration → Woning. De entiteiten en lampen zijn vooraf ingevuld; in de
 opties van de integratie kun je ze wijzigen of leegmaken om een onderdeel te
 verbergen.
+
+## Startpagina
+
+Home Assistant biedt een eigen paneel niet aan als startpagina. Onderaan het
+overzicht staat daarom de kaart **Startpagina**: *Maak mijn startpagina* zet
+Woning als startpagina voor jouw gebruiker (op al je apparaten), *Voor
+iedereen* (alleen beheerders) voor alle gebruikers. Terug naar een gewoon
+dashboard kan met dezelfde kaart of door in je profiel een ander dashboard te
+kiezen.
