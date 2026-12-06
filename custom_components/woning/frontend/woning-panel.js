@@ -583,9 +583,6 @@ class WoningPanel extends HTMLElement {
       case "alles-uit":
         this._allesUit();
         break;
-      case "media-alles-uit":
-        this._mediaAllesUit();
-        break;
       case "media-aanuit":
       case "media-vorige":
       case "media-afspelen":
@@ -1191,8 +1188,6 @@ class WoningPanel extends HTMLElement {
     const gekoppeld = new Set(hoofd.map((id) => this._castVoor(id)).filter(Boolean));
     const spelers = [...hoofd, ...(this._data.media_cast || []).filter((id) => this._st(id) && !gekoppeld.has(id) && !hoofd.includes(id))];
     if (!spelers.length) return `<section class="kaart">Kies in de opties welke mediaspelers hier staan. ${this._optiesKnop()}</section>`;
-    const aan = spelers.filter((id) => MEDIA_AAN.has(this._st(id).state));
-    const uitBaar = aan.filter((id) => (this._st(id).attributes.supported_features || 0) & MF.TURN_OFF);
     const groepen = this._mediaGroepen(spelers).map((g) =>
       g.leden.length > 1
         ? `<section class="media-groep">
@@ -1201,14 +1196,7 @@ class WoningPanel extends HTMLElement {
           </section>`
         : this._speler(g.leden[0]),
     );
-    return `
-      <section class="kaart">
-        <div class="rij">
-          <div><div class="label">Media</div><div class="groot">${aan.length} <small>van ${spelers.length} aan</small></div></div>
-          <button class="knop licht" data-actie="media-alles-uit" ${!uitBaar.length || this._bezig.has("media-alles-uit") ? "disabled" : ""}>Alles uit</button>
-        </div>
-      </section>
-      <section class="spelers">${groepen.join("")}</section>`;
+    return `<section class="spelers">${groepen.join("")}</section>`;
   }
 
   // Toestanden van een speler uit de geladen geschiedenis plus de live state.
@@ -1399,13 +1387,6 @@ class WoningPanel extends HTMLElement {
     if (stap) this._diensten([stap], id);
   }
 
-  _mediaAllesUit() {
-    const aan = (this._data?.media || []).filter((id) => {
-      const st = this._st(id);
-      return st && MEDIA_AAN.has(st.state) && (st.attributes.supported_features || 0) & MF.TURN_OFF;
-    });
-    if (aan.length) this._diensten([["media_player", "turn_off", { entity_id: aan }]], "media-alles-uit");
-  }
 
   // -- geschiedenisvenster --------------------------------------------------
 
