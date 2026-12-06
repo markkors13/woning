@@ -20,6 +20,22 @@ const MF = {
   TURN_ON: 128, TURN_OFF: 256, VOLUME_STEP: 1024, SELECT_SOURCE: 2048, PLAY: 16384,
 };
 const MEDIA_AAN = new Set(["on", "playing", "paused", "idle", "buffering"]);
+const MEDIA_KLEUR = {
+  playing: "var(--wo-groen)", paused: "var(--wo-warm)", on: "color-mix(in srgb, var(--wo-groen) 45%, transparent)",
+  idle: "color-mix(in srgb, var(--wo-groen) 45%, transparent)", buffering: "var(--wo-groen)", standby: "var(--wo-rand)",
+  off: "color-mix(in srgb, var(--secondary-text-color) 22%, transparent)", unavailable: "var(--wo-rand)", unknown: "var(--wo-rand)",
+};
+// Geschiedenisrijen (compact of volledig) naar {t, s, a}; attributen lopen
+// door als een compacte rij ze weglaat.
+const mediaRijen = (rijen) => {
+  let a = {};
+  return (rijen || [])
+    .map((rij) => {
+      if (rij.a || rij.attributes) a = rij.a || rij.attributes;
+      return { t: ms(rij.lu ?? rij.lc ?? rij.last_updated ?? rij.last_changed), s: rij.s ?? rij.state, a };
+    })
+    .filter((p) => Number.isFinite(p.t));
+};
 const MEDIA_STATUS = {
   off: "uit", on: "aan", idle: "aan", playing: "speelt", paused: "gepauzeerd",
   buffering: "laden", standby: "stand-by", unavailable: "niet beschikbaar", unknown: "onbekend",
@@ -96,6 +112,7 @@ const kwh = (waarde) => (getal(waarde) === null ? "–" : `${fmt(waarde, Math.ab
 const euro = (waarde, decimalen = 2) => (getal(waarde) === null ? "–" : `€ ${fmt(waarde, decimalen)}`);
 const graden = (waarde, decimalen = 1) => (getal(waarde) === null ? "–" : `${fmt(waarde, decimalen)} °C`);
 const procent = (deel, geheel) => (getal(deel) === null || !geheel ? null : (deel / geheel) * 100);
+const som = (lijst) => lijst.reduce((a, b) => a + (b || 0), 0);
 const uren = (msDuur) => (msDuur < UUR ? `${Math.round(msDuur / 60_000)} min` : `${fmt(msDuur / UUR, msDuur < 10 * UUR ? 1 : 0)} u`);
 
 // Werk `oud` bij naar `nieuw` zonder bestaande elementen te vervangen: alleen
@@ -253,10 +270,19 @@ class WoningPanel extends HTMLElement {
         <div class="titel">Woning</div>
       </div>
       <nav class="tabs" role="tablist"></nav>
-      <div class="scroll"><main></main></div>`;
+      <div class="scroll"><main></main></div>
+      <div class="dialoog-laag" hidden></div>`;
     this._main = root.querySelector("main");
     this._scroll = root.querySelector(".scroll");
     this._tabs = root.querySelector(".tabs");
+    this._dialoog = root.querySelector(".dialoog-laag");
+    // Klik naast het venster sluit het; Escape ook.
+    this._dialoog.addEventListener("click", (ev) => {
+      if (ev.target === this._dialoog) this._sluitGeschiedenis();
+    });
+    root.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && this._geschiedenis) this._sluitGeschiedenis();
+    });
     if (customElements.get("ha-menu-button")) {
       this._menu = document.createElement("ha-menu-button");
       this._menu.hass = this._hass;
@@ -315,6 +341,7 @@ class WoningPanel extends HTMLElement {
       }
     }
     if (this._tab === "ventilatie" && oud(this._ventHistorie)) taken.push(this._laadVentHistorie());
+    if (this._tab === "media" && oud(this._mediaHist)) taken.push(this._laadMediaHistorie());
     if (!taken.length) return;
     Promise.all(taken).then(() => this._achtergrondRender());
   }
@@ -532,6 +559,15 @@ class WoningPanel extends HTMLElement {
       case "media-harder":
         this._mediaActie(doel.dataset.actie, waarde);
         break;
+      case "media-geschiedenis":
+        this._openGeschiedenis(waarde);
+        break;
+      case "geschiedenis-sluit":
+        this._sluitGeschiedenis();
+        break;
+      case "geschiedenis-bereik":
+        if (this._geschiedenis && this._geschiedenis.bereik !== waarde) this._openGeschiedenis(this._geschiedenis.id, waarde);
+        break;
       case "ga":
         this._navigeer(waarde);
         break;
@@ -644,6 +680,7 @@ class WoningPanel extends HTMLElement {
       ? `<div class="kaart waarschuwing">Gegevens laden mislukt: ${esc(this._fout || this._statsFout)} <button class="link" data-actie="vernieuw">Opnieuw</button></div>`
       : "";
     vervang(this._main, fout + inhoud);
+    if (this._geschiedenis) this._renderDialoog();
     const grafiek = this._main.querySelector(".grafiek");
     if (grafiek?.clientWidth && Math.abs(grafiek.clientWidth - this._grafiekBreedte) > 1) {
       this._grafiekBreedte = grafiek.clientWidth;
@@ -1072,11 +1109,43 @@ class WoningPanel extends HTMLElement {
 
   // -- media ----------------------------------------------------------------
 
+  // Ruimte van een speler (eigen ruimte, anders die van het apparaat).
+  _ruimte(id) {
+    const ent = this._hass?.entities?.[id];
+    const ruimteId = ent?.area_id || this._hass?.devices?.[ent?.device_id]?.area_id;
+    return ruimteId ? { id: ruimteId, naam: this._hass?.areas?.[ruimteId]?.name || ruimteId } : null;
+  }
+
+  // Spelers in dezelfde ruimte samen, op de plek van de eerste.
+  _mediaGroepen(spelers) {
+    const groepen = [];
+    const perRuimte = new Map();
+    for (const id of spelers) {
+      const ruimte = this._ruimte(id);
+      if (ruimte && perRuimte.has(ruimte.id)) {
+        perRuimte.get(ruimte.id).leden.push(id);
+        continue;
+      }
+      const groep = { ruimte, leden: [id] };
+      if (ruimte) perRuimte.set(ruimte.id, groep);
+      groepen.push(groep);
+    }
+    return groepen;
+  }
+
   _media() {
     const spelers = (this._data.media || []).filter((id) => this._st(id));
     if (!spelers.length) return `<section class="kaart">Kies in de opties welke mediaspelers hier staan. ${this._optiesKnop()}</section>`;
     const aan = spelers.filter((id) => MEDIA_AAN.has(this._st(id).state));
     const uitBaar = aan.filter((id) => (this._st(id).attributes.supported_features || 0) & MF.TURN_OFF);
+    const groepen = this._mediaGroepen(spelers).map((g) =>
+      g.leden.length > 1
+        ? `<section class="media-groep">
+            <div class="groep-kop"><ha-icon icon="mdi:sofa-outline"></ha-icon>${esc(g.ruimte.naam)}</div>
+            <div class="groep-leden">${g.leden.map((id) => this._speler(id)).join("")}</div>
+          </section>`
+        : this._speler(g.leden[0]),
+    );
     return `
       <section class="kaart">
         <div class="rij">
@@ -1084,7 +1153,99 @@ class WoningPanel extends HTMLElement {
           <button class="knop licht" data-actie="media-alles-uit" ${!uitBaar.length || this._bezig.has("media-alles-uit") ? "disabled" : ""}>Alles uit</button>
         </div>
       </section>
-      <section class="spelers">${spelers.map((id) => this._speler(id)).join("")}</section>`;
+      <section class="spelers">${groepen.join("")}</section>`;
+  }
+
+  // Toestanden van een speler uit de geladen geschiedenis plus de live state.
+  _mediaReeks(id, hist) {
+    const reeks = hist?.reeksen?.[id] || [];
+    const st = this._st(id);
+    const t = Date.parse(st?.last_changed);
+    const laatste = reeks[reeks.length - 1];
+    if (st && Number.isFinite(t) && (!laatste || t > laatste.t || laatste.s !== st.state)) {
+      return [...reeks, { t: Math.max(t, laatste?.t ?? 0), s: st.state, a: st.attributes }];
+    }
+    return reeks;
+  }
+
+  // Aaneengesloten perioden waarin de speler aan was.
+  _mediaSessies(reeks, van, tot) {
+    const sessies = [];
+    let huidig = null;
+    for (const p of reeks) {
+      const aan = MEDIA_AAN.has(p.s);
+      if (aan && !huidig) huidig = { van: Math.max(p.t, van), punten: [] };
+      if (huidig && aan) huidig.punten.push(p);
+      if (!aan && huidig) {
+        huidig.tot = p.t;
+        sessies.push(huidig);
+        huidig = null;
+      }
+    }
+    if (huidig) {
+      huidig.tot = tot;
+      huidig.loopt = true;
+      sessies.push(huidig);
+    }
+    return sessies.filter((s) => s.tot > van);
+  }
+
+  _mediaInfo(id) {
+    const hist = this._mediaHist;
+    if (!hist) return "";
+    const nu = Date.now();
+    const st = this._st(id);
+    const sessies = this._mediaSessies(this._mediaReeks(id, hist), hist.van, nu);
+    const middernacht = new Date(nu).setHours(0, 0, 0, 0);
+    const vandaag = som(sessies.map((s) => Math.max(0, s.tot - Math.max(s.van, middernacht))));
+    const regels = [];
+    let lopendVandaag = 0;
+    if (MEDIA_AAN.has(st.state)) {
+      const lopend = sessies.find((s) => s.loopt);
+      if (lopend) {
+        regels.push(lopend.van <= hist.van
+          ? `al meer dan ${Math.round((nu - hist.van) / UUR)} uur aan`
+          : `aan sinds ${this._dagTijd(lopend.van)} (${uren(nu - lopend.van)})`);
+        lopendVandaag = nu - Math.max(lopend.van, middernacht);
+      }
+    } else {
+      const vorige = sessies.filter((s) => !s.loopt).pop();
+      if (vorige) regels.push(`laatst aan tot ${this._dagTijd(vorige.tot)}`);
+    }
+    // Alleen als er vandaag meer was dan de lopende sessie.
+    if (vandaag > 0 && vandaag - lopendVandaag > 60_000) regels.push(`vandaag ${uren(vandaag)} aan`);
+    return regels.length ? `<span class="sub media-info">${regels.join(" · ")}</span>` : "";
+  }
+
+  // "19:42", of "gisteren 22:10" / "ma 21:05" als het niet vandaag was.
+  _dagTijd(t) {
+    const d = new Date(t);
+    const vandaag = new Date();
+    if (d.toDateString() === vandaag.toDateString()) return this._tijd(t);
+    const gisteren = new Date(vandaag);
+    gisteren.setDate(gisteren.getDate() - 1);
+    if (d.toDateString() === gisteren.toDateString()) return `gisteren ${this._tijd(t)}`;
+    return `${this._tijd(t, { weekday: "short", day: "numeric", month: "short" })} ${this._tijd(t)}`;
+  }
+
+  async _laadMediaHistorie() {
+    const ids = this._data?.media || [];
+    if (!ids.length) return;
+    const nu = Date.now();
+    const van = nu - 2 * DAG;
+    const ruw = await this._ws({
+      type: "history/history_during_period",
+      start_time: new Date(van).toISOString(),
+      end_time: new Date(nu).toISOString(),
+      entity_ids: ids,
+      minimal_response: true,
+      no_attributes: true,
+      significant_changes_only: true,
+    });
+    if (!ruw) return;
+    const reeksen = {};
+    for (const id of ids) reeksen[id] = mediaRijen(ruw[id]);
+    this._mediaHist = { geladen: nu, van, reeksen };
   }
 
   _speler(id) {
@@ -1100,7 +1261,14 @@ class WoningPanel extends HTMLElement {
     const icoon = tv ? "mdi:television" : /soundbar/i.test(`${naam} ${id}`) ? "mdi:soundbar" : "mdi:speaker";
     const titel = [a.media_title, a.media_artist || a.media_series_title].filter(Boolean).join(" · ");
     const bron = a.app_name || a.source || "";
-    const status = [MEDIA_STATUS[st.state] || st.state, aan ? bron : ""].filter(Boolean).join(" · ");
+    const volume = getal(a.volume_level);
+    const dempen = a.is_volume_muted === true;
+    const status = [
+      MEDIA_STATUS[st.state] || st.state,
+      aan ? bron : "",
+      // Volume staat al bij de schuif; anders hier.
+      aan && volume !== null && !(f & MF.VOLUME_SET) ? (dempen ? "gedempt" : `volume ${Math.round(volume * 100)}%`) : "",
+    ].filter(Boolean).join(" · ");
     const knop = (actie, icon, label, extra = "") =>
       `<button class="rond" data-actie="${actie}" data-waarde="${esc(id)}" aria-label="${label}" ${bezig} ${extra}><ha-icon icon="${icon}"></ha-icon></button>`;
     const bediening = [];
@@ -1109,8 +1277,6 @@ class WoningPanel extends HTMLElement {
       if (f & (MF.PAUSE | MF.PLAY)) bediening.push(knop("media-afspelen", speelt ? "mdi:pause" : "mdi:play", speelt ? "Pauzeren" : "Afspelen"));
       if (f & MF.NEXT_TRACK) bediening.push(knop("media-volgende", "mdi:skip-next", "Volgende"));
     }
-    const dempen = a.is_volume_muted === true;
-    const volume = getal(a.volume_level);
     let volumeRij = "";
     if (aan && f & (MF.VOLUME_SET | MF.VOLUME_STEP | MF.VOLUME_MUTE)) {
       volumeRij = `<div class="volume">
@@ -1142,7 +1308,9 @@ class WoningPanel extends HTMLElement {
           <span class="lamp-naam">${esc(naam)}</span>
           <span class="sub">${esc(status)}</span>
           ${aan && titel ? `<span class="media-titel">${esc(titel)}</span>` : ""}
+          ${this._mediaInfo(id)}
         </span>
+        <button class="rond klein" data-actie="media-geschiedenis" data-waarde="${esc(id)}" aria-label="Geschiedenis ${esc(naam)}" title="Geschiedenis"><ha-icon icon="mdi:history"></ha-icon></button>
         ${aanUit}
       </div>
       ${bediening.length ? `<div class="bediening">${bediening.join("")}</div>` : ""}
@@ -1173,6 +1341,160 @@ class WoningPanel extends HTMLElement {
       return st && MEDIA_AAN.has(st.state) && (st.attributes.supported_features || 0) & MF.TURN_OFF;
     });
     if (aan.length) this._diensten([["media_player", "turn_off", { entity_id: aan }]], "media-alles-uit");
+  }
+
+  // -- geschiedenisvenster --------------------------------------------------
+
+  _openGeschiedenis(id, bereik = "dag") {
+    this._geschiedenis = { id, bereik, data: null };
+    this._renderDialoog();
+    this._laadGeschiedenis();
+  }
+
+  _sluitGeschiedenis() {
+    this._geschiedenis = null;
+    this._renderDialoog();
+  }
+
+  async _laadGeschiedenis() {
+    const g = this._geschiedenis;
+    if (!g) return;
+    const nu = Date.now();
+    const van = nu - (g.bereik === "week" ? 7 * DAG : DAG);
+    let ruw = null;
+    try {
+      // Volledige rijen: bron, app, titel en volume horen bij de geschiedenis.
+      ruw = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(van).toISOString(),
+        end_time: new Date(nu).toISOString(),
+        entity_ids: [g.id],
+        minimal_response: false,
+        no_attributes: false,
+        significant_changes_only: false,
+      });
+    } catch (err) {
+      if (this._geschiedenis === g) g.fout = foutTekst(err);
+    }
+    if (this._geschiedenis !== g) return;
+    g.data = { van, tot: nu, reeks: mediaRijen(ruw?.[g.id]) };
+    this._renderDialoog();
+  }
+
+  _renderDialoog() {
+    if (!this._dialoog) return;
+    const g = this._geschiedenis;
+    this._dialoog.hidden = !g;
+    if (!g) {
+      vervang(this._dialoog, "");
+      return;
+    }
+    const st = this._st(g.id);
+    const naam = st?.attributes?.friendly_name || g.id;
+    const segment = `<div class="segment">${[["dag", "24 uur"], ["week", "7 dagen"]].map(
+      ([id, label]) => `<button class="${id === g.bereik ? "actief" : ""}" data-actie="geschiedenis-bereik" data-waarde="${id}">${label}</button>`,
+    ).join("")}</div>`;
+    let inhoud;
+    if (g.fout) inhoud = `<p class="sub">Geschiedenis laden mislukt: ${esc(g.fout)}</p>`;
+    else if (!g.data) inhoud = '<p class="sub">Laden…</p>';
+    else inhoud = this._geschiedenisInhoud(g);
+    vervang(this._dialoog, `<div class="dialoog" role="dialog" aria-modal="true" aria-label="Geschiedenis ${esc(naam)}">
+      <div class="dialoog-kop">
+        <div><div class="label">Geschiedenis</div><h2>${esc(naam)}</h2></div>
+        <button class="rond" data-actie="geschiedenis-sluit" aria-label="Sluiten"><ha-icon icon="mdi:close"></ha-icon></button>
+      </div>
+      ${segment}
+      ${inhoud}
+    </div>`);
+  }
+
+  _geschiedenisInhoud(g) {
+    const { van, tot } = g.data;
+    // De live toestand erbij, alsof die nu nog geldt.
+    const reeks = this._mediaReeks(g.id, { reeksen: { [g.id]: g.data.reeks } });
+    const sessies = this._mediaSessies(reeks, van, tot);
+    const totaal = som(sessies.map((s) => s.tot - Math.max(s.van, van)));
+    // Tijdlijn per toestand.
+    const W = Math.max(260, Math.min(640, (this._main?.clientWidth || 360) - 40));
+    const H = 58;
+    const m = { l: 4, r: 4, t: 6, b: 22 };
+    const xt = (t) => m.l + ((Math.max(van, Math.min(tot, t)) - van) / (tot - van)) * (W - m.l - m.r);
+    const stukken = [];
+    reeks.forEach((p, i) => {
+      const eind = reeks[i + 1]?.t ?? tot;
+      if (eind > van) stukken.push({ van: Math.max(p.t, van), tot: eind, s: p.s });
+    });
+    const tijdlijn = stukken.map((s) => `<rect x="${xt(s.van).toFixed(1)}" y="${m.t}" width="${Math.max(0.5, xt(s.tot) - xt(s.van)).toFixed(1)}" height="${H - m.t - m.b}" style="fill:${MEDIA_KLEUR[s.s] || MEDIA_KLEUR.off}"><title>${MEDIA_STATUS[s.s] || s.s} ${this._dagTijd(s.van)}–${this._dagTijd(s.tot)}</title></rect>`);
+    tijdlijn.push(g.bereik === "dag" ? this._tijdas(W, H, m, van, tot, xt) : this._dagas(W, H, m, van, tot, xt));
+    const perToestand = {};
+    for (const s of stukken) perToestand[s.s] = (perToestand[s.s] || 0) + (s.tot - s.van);
+    const legenda = ["playing", "paused", "on", "off", "unavailable"]
+      .filter((s) => perToestand[s] || (s === "on" && perToestand.idle))
+      .map((s) => `<span><i style="background:${MEDIA_KLEUR[s]}"></i>${MEDIA_STATUS[s]} ${uren((perToestand[s] || 0) + (s === "on" ? perToestand.idle || 0 : 0))}</span>`)
+      .join("");
+    // Volume over de tijd (alleen als het apparaat dat meldt).
+    const volumes = reeks.filter((p) => getal(p.a?.volume_level) !== null && MEDIA_AAN.has(p.s));
+    let volumeGrafiek = "";
+    if (volumes.length) {
+      const VH = 90;
+      const vm = { l: 32, r: 4, t: 8, b: 22 };
+      const vx = (t) => vm.l + ((Math.max(van, Math.min(tot, t)) - van) / (tot - van)) * (W - vm.l - vm.r);
+      const vy = (v) => vm.t + (1 - v) * (VH - vm.t - vm.b);
+      const delen = [0, 0.5, 1].map((v) => `<line x1="${vm.l}" x2="${W - vm.r}" y1="${vy(v)}" y2="${vy(v)}" class="raster-lijn"/><text x="${vm.l - 4}" y="${vy(v) + 4}" class="as as-l">${v * 100}%</text>`);
+      // Een lijn per sessie: als het apparaat uit is, is er geen volume.
+      for (const s of sessies) {
+        const punten = reeks.filter((p) => p.t >= s.van - 1 && p.t < s.tot && MEDIA_AAN.has(p.s) && getal(p.a?.volume_level) !== null);
+        if (!punten.length) continue;
+        let pad = "";
+        punten.forEach((p, i) => {
+          const v = p.a.is_volume_muted ? 0 : getal(p.a.volume_level);
+          const x = vx(Math.max(p.t, s.van));
+          pad += i === 0 ? `M${x.toFixed(1)} ${vy(v).toFixed(1)}` : `H${x.toFixed(1)}V${vy(v).toFixed(1)}`;
+        });
+        pad += `H${vx(s.tot).toFixed(1)}`;
+        delen.push(`<path d="${pad}" class="volume-lijn"/>`);
+      }
+      delen.push(g.bereik === "dag" ? this._tijdas(W, VH, vm, van, tot, vx) : this._dagas(W, VH, vm, van, tot, vx));
+      volumeGrafiek = `<h3>Volume</h3><div class="grafiek"><svg width="${W}" height="${VH}" viewBox="0 0 ${W} ${VH}" role="img" aria-label="Volume">${delen.join("")}</svg></div>`;
+    }
+    const lijst = sessies.slice().reverse().map((s) => {
+      const bronnen = [...new Set(s.punten.map((p) => p.a?.app_name || p.a?.source).filter(Boolean))];
+      const titels = [...new Set(s.punten.map((p) => [p.a?.media_title, p.a?.media_artist || p.a?.media_series_title].filter(Boolean).join(" · ")).filter(Boolean))];
+      const vols = s.punten.map((p) => getal(p.a?.volume_level)).filter((v) => v !== null);
+      const detail = [
+        bronnen.slice(0, 3).join(", "),
+        vols.length ? `volume ${Math.round(Math.min(...vols) * 100)}${Math.min(...vols) !== Math.max(...vols) ? `–${Math.round(Math.max(...vols) * 100)}` : ""}%` : "",
+      ].filter(Boolean).join(" · ");
+      return `<div class="sessie">
+        <div class="rij"><span>${this._dagTijd(Math.max(s.van, van))} – ${s.loopt ? "nu" : this._tijd(s.tot)}</span><span class="sub">${uren(s.tot - Math.max(s.van, van))}</span></div>
+        ${detail ? `<div class="sub">${esc(detail)}</div>` : ""}
+        ${titels.length ? `<div class="sub media-titel">${esc(titels.slice(0, 3).join(" / "))}${titels.length > 3 ? ` en ${titels.length - 3} meer` : ""}</div>` : ""}
+      </div>`;
+    }).join("");
+    return `
+      <div class="dialoog-tegels">
+        <div><div class="label">Aan</div><div class="middel">${uren(totaal)}</div></div>
+        <div><div class="label">Keer aangezet</div><div class="middel">${sessies.filter((s) => s.van > van).length}</div></div>
+        ${perToestand.playing ? `<div><div class="label">Afgespeeld</div><div class="middel">${uren(perToestand.playing)}</div></div>` : ""}
+      </div>
+      <div class="grafiek"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Toestand">${tijdlijn.join("")}</svg></div>
+      <div class="legenda">${legenda}</div>
+      ${volumeGrafiek}
+      <h3>Sessies</h3>
+      ${lijst || '<p class="sub">In deze periode niet aan geweest.</p>'}`;
+  }
+
+  // Dagen als as (voor 7 dagen).
+  _dagas(W, H, m, t0, t1, xt) {
+    const delen = [];
+    const d = new Date(t0);
+    d.setHours(0, 0, 0, 0);
+    for (d.setDate(d.getDate() + 1); d.getTime() < t1; d.setDate(d.getDate() + 1)) {
+      const x = xt(d.getTime());
+      delen.push(`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H - m.b + 4}" class="raster-lijn"/>`);
+      delen.push(`<text x="${x + 3}" y="${H - 7}" class="as">${this._tijd(d.getTime(), { weekday: "short" })}</text>`);
+    }
+    return delen.join("");
   }
 
   _optiesKnop() {
@@ -1359,7 +1681,27 @@ const CSS = `
   .schakelaar.aan { background: var(--wo-groen); }
   .schakelaar.aan span { transform: translateX(20px); }
   .schakelaar:disabled { opacity: .5; cursor: default; }
-  .spelers { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .spelers { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+  .media-groep { border: 1px solid var(--wo-rand); border-radius: calc(var(--ha-card-border-radius, 12px) + 6px); padding: 8px; background: color-mix(in srgb, var(--wo-groen) 5%, transparent); }
+  .groep-kop { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--secondary-text-color); padding: 2px 4px 8px; }
+  .groep-kop ha-icon { --mdc-icon-size: 18px; }
+  .groep-leden { display: grid; gap: 14px; position: relative; }
+  /* Verbindingslijn tussen de apparaten in één ruimte. */
+  .groep-leden > .speler { position: relative; }
+  .groep-leden > .speler + .speler::before { content: ""; position: absolute; left: 33px; top: -15px; height: 14px; border-left: 2px solid var(--wo-groen); }
+  .media-info { display: block; margin-top: 2px; }
+  .rond.klein { width: 36px; height: 36px; flex: none; color: var(--secondary-text-color); }
+  .rond.klein ha-icon { --mdc-icon-size: 20px; }
+  .dialoog-laag { position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+  .dialoog-laag[hidden] { display: none; }
+  .dialoog { background: var(--wo-kaart); color: var(--primary-text-color); border-radius: 16px; width: min(680px, 100%); max-height: 100%; overflow-y: auto; padding: 16px; box-sizing: border-box; box-shadow: 0 8px 32px rgba(0, 0, 0, .4); }
+  .dialoog-kop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .dialoog-kop h2 { margin: 2px 0 0; }
+  .dialoog h3 { font-size: 14px; font-weight: 500; margin: 16px 0 6px; }
+  .dialoog .segment { margin-bottom: 12px; }
+  .dialoog-tegels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .sessie { padding: 8px 0; border-top: 1px solid var(--wo-rand); }
+  .volume-lijn { fill: none; stroke: var(--wo-groen); stroke-width: 2; }
   .speler { background: var(--wo-kaart); border: 1px solid var(--wo-rand); border-radius: var(--ha-card-border-radius, 12px); padding: 10px 12px; }
   .speler.weg { opacity: .6; }
   .speler .lamp-kop { gap: 10px; }

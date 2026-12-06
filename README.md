@@ -42,6 +42,13 @@ Het tabblad **Media** toont de mediaspelers uit het oude dashboard
 volume, dempen en bronkeuze, afhankelijk van wat het apparaat ondersteunt.
 Welke spelers er staan, kies je in de opties van de integratie.
 
+Spelers in dezelfde ruimte (zoals ingesteld in Home Assistant) staan samen in
+een kader onder elkaar, verbonden met een lijn. Per speler zie je sinds
+wanneer hij aan staat en hoe lang hij vandaag aan was. De knop met de klok
+opent de geschiedenis van de afgelopen 24 uur of 7 dagen: een tijdlijn, het
+volume, en per keer aanzetten van wanneer tot wanneer, met bron, app en wat
+er speelde.
+
 ## Startpagina
 
 Home Assistant biedt een eigen paneel niet aan als startpagina. Onderaan het
