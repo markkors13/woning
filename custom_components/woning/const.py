@@ -109,7 +109,6 @@ STANDAARD_LAMPEN = [
 STANDAARD_MEDIA = [
     "media_player.sony_kd_55ag8",
     "media_player.soundbar_woonkamer_2",
-    "media_player.lg_webos_tv_43uh610v_zb",
     "media_player.lg_webos_tv_nano816na",
     "media_player.soundbar_keuken",
 ]
