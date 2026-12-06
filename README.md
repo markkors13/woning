@@ -49,6 +49,13 @@ opent de geschiedenis van de afgelopen 24 uur of 7 dagen: een tijdlijn, het
 volume, en per keer aanzetten van wanneer tot wanneer, met bron, app en wat
 er speelde.
 
+Een soundbar die ook als Chromecast in Home Assistant staat, krijgt die erbij
+(optie *Chromecast-spelers*, gekoppeld op dezelfde naam): zodra er iets via
+Chromecast speelt, toont de kaart app, titel en hoes en bedienen de
+afspeelknoppen de Chromecast. Aan/uit, volume en bron blijven van de
+soundbar zelf. Een Chromecast zonder bijbehorende speler krijgt een eigen
+kaart.
+
 ## Startpagina
 
 Home Assistant biedt een eigen paneel niet aan als startpagina. Onderaan het

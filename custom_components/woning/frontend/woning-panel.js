@@ -437,7 +437,7 @@ class WoningPanel extends HTMLElement {
   _stateSleutel() {
     const states = this._hass?.states || {};
     if (!this._ids || this._idsVoor !== this._data) {
-      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...(this._data?.media || [])];
+      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...(this._data?.media || []), ...(this._data?.media_cast || [])];
       this._idsVoor = this._data;
     }
     return this._ids.map((id) => states[id]?.last_updated || "").join("|");
@@ -1116,6 +1116,22 @@ class WoningPanel extends HTMLElement {
     return ruimteId ? { id: ruimteId, naam: this._hass?.areas?.[ruimteId]?.name || ruimteId } : null;
   }
 
+  // Chromecast bij een speler: dezelfde naam (de soundbar meldt zich twee
+  // keer, via zijn eigen integratie en via Cast).
+  _castVoor(id) {
+    const naam = (this._st(id)?.attributes?.friendly_name || "").trim().toLowerCase();
+    if (!naam) return null;
+    return (this._data?.media_cast || []).find(
+      (c) => c !== id && (this._st(c)?.attributes?.friendly_name || "").trim().toLowerCase() === naam,
+    ) || null;
+  }
+
+  // Er speelt iets via Chromecast (Cast staat "off" zolang er geen app draait).
+  _castActief(id) {
+    const st = id ? this._st(id) : null;
+    return !!st && ["playing", "paused", "buffering", "idle", "on"].includes(st.state);
+  }
+
   // Spelers in dezelfde ruimte samen, op de plek van de eerste.
   _mediaGroepen(spelers) {
     const groepen = [];
@@ -1134,7 +1150,10 @@ class WoningPanel extends HTMLElement {
   }
 
   _media() {
-    const spelers = (this._data.media || []).filter((id) => this._st(id));
+    const hoofd = (this._data.media || []).filter((id) => this._st(id));
+    // Een Chromecast zonder bijbehorende speler krijgt een eigen kaart.
+    const gekoppeld = new Set(hoofd.map((id) => this._castVoor(id)).filter(Boolean));
+    const spelers = [...hoofd, ...(this._data.media_cast || []).filter((id) => this._st(id) && !gekoppeld.has(id) && !hoofd.includes(id))];
     if (!spelers.length) return `<section class="kaart">Kies in de opties welke mediaspelers hier staan. ${this._optiesKnop()}</section>`;
     const aan = spelers.filter((id) => MEDIA_AAN.has(this._st(id).state));
     const uitBaar = aan.filter((id) => (this._st(id).attributes.supported_features || 0) & MF.TURN_OFF);
@@ -1255,27 +1274,36 @@ class WoningPanel extends HTMLElement {
     const naam = a.friendly_name || id;
     const weg = st.state === "unavailable" || st.state === "unknown";
     const aan = MEDIA_AAN.has(st.state);
-    const speelt = st.state === "playing";
     const bezig = this._bezig.has(id) ? "disabled" : "";
     const tv = a.device_class === "tv";
     const icoon = tv ? "mdi:television" : /soundbar/i.test(`${naam} ${id}`) ? "mdi:soundbar" : "mdi:speaker";
-    const titel = [a.media_title, a.media_artist || a.media_series_title].filter(Boolean).join(" · ");
-    const bron = a.app_name || a.source || "";
+    // Speelt er iets via Chromecast, dan komen titel, hoes en afspeelknoppen
+    // van de Cast-speler; aan/uit, volume en bron blijven van de speler zelf.
+    const cast = this._castVoor(id);
+    const viaCast = this._castActief(cast);
+    const ca = viaCast ? this._st(cast).attributes || {} : null;
+    const media = ca || a;
+    const mediaId = viaCast ? cast : id;
+    const mf = viaCast ? ca.supported_features || 0 : f;
+    const titel = [media.media_title, media.media_artist || media.media_series_title].filter(Boolean).join(" · ");
+    const bron = viaCast ? `${ca.app_name || "Chromecast"} via Chromecast` : a.app_name || a.source || "";
     const volume = getal(a.volume_level);
     const dempen = a.is_volume_muted === true;
+    const castStatus = viaCast ? MEDIA_STATUS[this._st(cast).state] : null;
     const status = [
-      MEDIA_STATUS[st.state] || st.state,
-      aan ? bron : "",
+      viaCast ? castStatus : MEDIA_STATUS[st.state] || st.state,
+      aan || viaCast ? bron : "",
       // Volume staat al bij de schuif; anders hier.
       aan && volume !== null && !(f & MF.VOLUME_SET) ? (dempen ? "gedempt" : `volume ${Math.round(volume * 100)}%`) : "",
     ].filter(Boolean).join(" · ");
-    const knop = (actie, icon, label, extra = "") =>
-      `<button class="rond" data-actie="${actie}" data-waarde="${esc(id)}" aria-label="${label}" ${bezig} ${extra}><ha-icon icon="${icon}"></ha-icon></button>`;
+    const knop = (actie, icon, label, doel = id) =>
+      `<button class="rond" data-actie="${actie}" data-waarde="${esc(doel)}" aria-label="${label}" ${this._bezig.has(doel) ? "disabled" : ""}><ha-icon icon="${icon}"></ha-icon></button>`;
     const bediening = [];
-    if (aan) {
-      if (f & MF.PREVIOUS_TRACK) bediening.push(knop("media-vorige", "mdi:skip-previous", "Vorige"));
-      if (f & (MF.PAUSE | MF.PLAY)) bediening.push(knop("media-afspelen", speelt ? "mdi:pause" : "mdi:play", speelt ? "Pauzeren" : "Afspelen"));
-      if (f & MF.NEXT_TRACK) bediening.push(knop("media-volgende", "mdi:skip-next", "Volgende"));
+    if (aan || viaCast) {
+      const speeltNu = this._st(mediaId).state === "playing";
+      if (mf & MF.PREVIOUS_TRACK) bediening.push(knop("media-vorige", "mdi:skip-previous", "Vorige", mediaId));
+      if (mf & (MF.PAUSE | MF.PLAY)) bediening.push(knop("media-afspelen", speeltNu ? "mdi:pause" : "mdi:play", speeltNu ? "Pauzeren" : "Afspelen", mediaId));
+      if (mf & MF.NEXT_TRACK) bediening.push(knop("media-volgende", "mdi:skip-next", "Volgende", mediaId));
     }
     let volumeRij = "";
     if (aan && f & (MF.VOLUME_SET | MF.VOLUME_STEP | MF.VOLUME_MUTE)) {
@@ -1294,9 +1322,9 @@ class WoningPanel extends HTMLElement {
           ${bronnen.map((b) => `<option ${b === a.source ? "selected" : ""}>${esc(b)}</option>`).join("")}
         </select></label>`
       : "";
-    const plaatje = aan && a.entity_picture
-      ? `<span class="hoes" style="background-image:url('${esc(a.entity_picture)}')"></span>`
-      : `<span class="media-icoon ${aan ? "aan" : ""}"><ha-icon icon="${icoon}"></ha-icon></span>`;
+    const plaatje = (aan || viaCast) && media.entity_picture
+      ? `<span class="hoes" style="background-image:url('${esc(media.entity_picture)}')"></span>`
+      : `<span class="media-icoon ${aan || viaCast ? "aan" : ""}"><ha-icon icon="${icoon}"></ha-icon></span>`;
     const kanAan = f & MF.TURN_ON, kanUit = f & MF.TURN_OFF;
     const aanUit = (aan ? kanUit : kanAan) && !weg
       ? `<button class="schakelaar ${aan ? "aan" : ""}" role="switch" aria-checked="${aan}" aria-label="${esc(naam)} ${aan ? "uit" : "aan"}zetten" data-actie="media-aanuit" data-waarde="${esc(id)}" ${bezig}><span></span></button>`
@@ -1307,7 +1335,7 @@ class WoningPanel extends HTMLElement {
         <span class="lamp-tekst">
           <span class="lamp-naam">${esc(naam)}</span>
           <span class="sub">${esc(status)}</span>
-          ${aan && titel ? `<span class="media-titel">${esc(titel)}</span>` : ""}
+          ${(aan || viaCast) && titel ? `<span class="media-titel">${esc(titel)}</span>` : ""}
           ${this._mediaInfo(id)}
         </span>
         <button class="rond klein" data-actie="media-geschiedenis" data-waarde="${esc(id)}" aria-label="Geschiedenis ${esc(naam)}" title="Geschiedenis"><ha-icon icon="mdi:history"></ha-icon></button>
@@ -1359,6 +1387,7 @@ class WoningPanel extends HTMLElement {
   async _laadGeschiedenis() {
     const g = this._geschiedenis;
     if (!g) return;
+    const cast = this._castVoor(g.id);
     const nu = Date.now();
     const van = nu - (g.bereik === "week" ? 7 * DAG : DAG);
     let ruw = null;
@@ -1368,7 +1397,7 @@ class WoningPanel extends HTMLElement {
         type: "history/history_during_period",
         start_time: new Date(van).toISOString(),
         end_time: new Date(nu).toISOString(),
-        entity_ids: [g.id],
+        entity_ids: cast ? [g.id, cast] : [g.id],
         minimal_response: false,
         no_attributes: false,
         significant_changes_only: false,
@@ -1377,7 +1406,7 @@ class WoningPanel extends HTMLElement {
       if (this._geschiedenis === g) g.fout = foutTekst(err);
     }
     if (this._geschiedenis !== g) return;
-    g.data = { van, tot: nu, reeks: mediaRijen(ruw?.[g.id]) };
+    g.data = { van, tot: nu, reeks: mediaRijen(ruw?.[g.id]), castId: cast, cast: cast ? mediaRijen(ruw?.[cast]) : [] };
     this._renderDialoog();
   }
 
@@ -1457,10 +1486,19 @@ class WoningPanel extends HTMLElement {
       delen.push(g.bereik === "dag" ? this._tijdas(W, VH, vm, van, tot, vx) : this._dagas(W, VH, vm, van, tot, vx));
       volumeGrafiek = `<h3>Volume</h3><div class="grafiek"><svg width="${W}" height="${VH}" viewBox="0 0 ${W} ${VH}" role="img" aria-label="Volume">${delen.join("")}</svg></div>`;
     }
+    // Wat er via Chromecast speelde, hoort bij de sessie waarin het viel.
+    const castReeks = g.data.castId ? this._mediaReeks(g.data.castId, { reeksen: { [g.data.castId]: g.data.cast } }) : [];
+    // Elk Cast-stuk loopt tot de volgende rij; het telt mee als het overlapt.
+    const castStukken = castReeks
+      .map((p, i) => ({ ...p, eind: castReeks[i + 1]?.t ?? tot, cast: true }))
+      .filter((p) => ["playing", "paused", "idle", "on", "buffering"].includes(p.s));
+    for (const s of sessies) {
+      s.punten = [...s.punten, ...castStukken.filter((p) => p.t < s.tot && p.eind > s.van)];
+    }
     const lijst = sessies.slice().reverse().map((s) => {
-      const bronnen = [...new Set(s.punten.map((p) => p.a?.app_name || p.a?.source).filter(Boolean))];
+      const bronnen = [...new Set(s.punten.map((p) => (p.cast ? `${p.a?.app_name || "Chromecast"} via Chromecast` : p.a?.app_name || p.a?.source)).filter(Boolean))];
       const titels = [...new Set(s.punten.map((p) => [p.a?.media_title, p.a?.media_artist || p.a?.media_series_title].filter(Boolean).join(" · ")).filter(Boolean))];
-      const vols = s.punten.map((p) => getal(p.a?.volume_level)).filter((v) => v !== null);
+      const vols = s.punten.filter((p) => !p.cast).map((p) => getal(p.a?.volume_level)).filter((v) => v !== null);
       const detail = [
         bronnen.slice(0, 3).join(", "),
         vols.length ? `volume ${Math.round(Math.min(...vols) * 100)}${Math.min(...vols) !== Math.max(...vols) ? `–${Math.round(Math.max(...vols) * 100)}` : ""}%` : "",

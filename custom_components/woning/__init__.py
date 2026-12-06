@@ -22,7 +22,18 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from .const import CONF_LAMPEN, CONF_MEDIA, DOMAIN, LIJST_VELDEN, STANDAARD_MEDIA, PANEEL_COMPONENT, PANEEL_STATISCH, PANEEL_URL
+from .const import (
+    CONF_LAMPEN,
+    CONF_MEDIA,
+    CONF_MEDIA_CAST,
+    DOMAIN,
+    LIJST_VELDEN,
+    PANEEL_COMPONENT,
+    PANEEL_STATISCH,
+    PANEEL_URL,
+    STANDAARD_MEDIA,
+    STANDAARD_MEDIA_CAST,
+)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -45,6 +56,7 @@ def paneel_data(entry: ConfigEntry) -> dict[str, Any]:
         "lampen": list(entry.data.get(CONF_LAMPEN, [])),
         # Nog nooit ingesteld (bestaande installatie): het oude mediadashboard.
         "media": list(entry.data.get(CONF_MEDIA, STANDAARD_MEDIA)),
+        "media_cast": list(entry.data.get(CONF_MEDIA_CAST, STANDAARD_MEDIA_CAST)),
     }
 
 

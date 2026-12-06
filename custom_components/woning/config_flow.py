@@ -18,14 +18,16 @@ from homeassistant.helpers import entity_registry as er, selector
 from .const import (
     CONF_LAMPEN,
     CONF_MEDIA,
+    CONF_MEDIA_CAST,
     DOMAIN,
     ENTITEIT_VELDEN,
     STANDAARD_ENTITEITEN,
     STANDAARD_LAMPEN,
     STANDAARD_MEDIA,
+    STANDAARD_MEDIA_CAST,
 )
 
-ROLLEN = {rol for rol, _, _ in ENTITEIT_VELDEN} | {CONF_LAMPEN, CONF_MEDIA}
+ROLLEN = {rol for rol, _, _ in ENTITEIT_VELDEN} | {CONF_LAMPEN, CONF_MEDIA, CONF_MEDIA_CAST}
 
 
 def _bestaat(hass: HomeAssistant, entity_id: str) -> bool:
@@ -48,6 +50,9 @@ def _schema() -> vol.Schema:
         selector.EntitySelectorConfig(domain="light", multiple=True)
     )
     velden[vol.Optional(CONF_MEDIA)] = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="media_player", multiple=True)
+    )
+    velden[vol.Optional(CONF_MEDIA_CAST)] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="media_player", multiple=True)
     )
     return vol.Schema(velden)
@@ -74,13 +79,19 @@ def _standaard(hass: HomeAssistant) -> dict[str, Any]:
     if lampen:
         standaard[CONF_LAMPEN] = lampen
     standaard[CONF_MEDIA] = [entity_id for entity_id in STANDAARD_MEDIA if _bestaat(hass, entity_id)]
+    standaard[CONF_MEDIA_CAST] = _cast_standaard(hass)
     return standaard
+
+
+def _cast_standaard(hass: HomeAssistant) -> list[str]:
+    return [entity_id for entity_id in STANDAARD_MEDIA_CAST if _bestaat(hass, entity_id)]
 
 
 def _schoon(invoer: dict[str, Any]) -> dict[str, Any]:
     schoon = {rol: waarde for rol, waarde in invoer.items() if rol in ROLLEN and waarde}
     # Een lege medialijst bewaren: anders komen de standaardspelers terug.
     schoon[CONF_MEDIA] = list(invoer.get(CONF_MEDIA) or [])
+    schoon[CONF_MEDIA_CAST] = list(invoer.get(CONF_MEDIA_CAST) or [])
     return schoon
 
 
@@ -126,7 +137,11 @@ class WoningOptionsFlow(OptionsFlowWithReload):
             data_schema=self.add_suggested_values_to_schema(
                 _schema(),
                 user_input
-                or {CONF_MEDIA: [e for e in STANDAARD_MEDIA if _bestaat(self.hass, e)], **self.config_entry.data},
+                or {
+                    CONF_MEDIA: [e for e in STANDAARD_MEDIA if _bestaat(self.hass, e)],
+                    CONF_MEDIA_CAST: _cast_standaard(self.hass),
+                    **self.config_entry.data,
+                },
             ),
             errors=fouten,
         )
