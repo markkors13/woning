@@ -11,7 +11,19 @@ const TABS = [
   ["overzicht", "Overzicht"],
   ["ventilatie", "Ventilatie"],
   ["verlichting", "Verlichting"],
+  ["media", "Media"],
 ];
+
+// MediaPlayerEntityFeature
+const MF = {
+  PAUSE: 1, VOLUME_SET: 4, VOLUME_MUTE: 8, PREVIOUS_TRACK: 16, NEXT_TRACK: 32,
+  TURN_ON: 128, TURN_OFF: 256, VOLUME_STEP: 1024, SELECT_SOURCE: 2048, PLAY: 16384,
+};
+const MEDIA_AAN = new Set(["on", "playing", "paused", "idle", "buffering"]);
+const MEDIA_STATUS = {
+  off: "uit", on: "aan", idle: "aan", playing: "speelt", paused: "gepauzeerd",
+  buffering: "laden", standby: "stand-by", unavailable: "niet beschikbaar", unknown: "onbekend",
+};
 const PERIODES = [
   ["dag", "Vandaag", "day"],
   ["week", "Week", "week"],
@@ -398,7 +410,7 @@ class WoningPanel extends HTMLElement {
   _stateSleutel() {
     const states = this._hass?.states || {};
     if (!this._ids || this._idsVoor !== this._data) {
-      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || [])];
+      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...(this._data?.media || [])];
       this._idsVoor = this._data;
     }
     return this._ids.map((id) => states[id]?.last_updated || "").join("|");
@@ -508,6 +520,18 @@ class WoningPanel extends HTMLElement {
       case "alles-uit":
         this._allesUit();
         break;
+      case "media-alles-uit":
+        this._mediaAllesUit();
+        break;
+      case "media-aanuit":
+      case "media-vorige":
+      case "media-afspelen":
+      case "media-volgende":
+      case "media-dempen":
+      case "media-zachter":
+      case "media-harder":
+        this._mediaActie(doel.dataset.actie, waarde);
+        break;
       case "ga":
         this._navigeer(waarde);
         break;
@@ -535,6 +559,10 @@ class WoningPanel extends HTMLElement {
       const uit = this.shadowRoot.getElementById(`pct-${el.dataset.lamp}`);
       if (uit) uit.textContent = `${el.value}%`;
     }
+    if (el.dataset.veld === "volume") {
+      const uit = this.shadowRoot.getElementById(`vol-${el.dataset.speler}`);
+      if (uit) uit.textContent = `${el.value}%`;
+    }
   }
 
   _wijziging(ev) {
@@ -542,6 +570,14 @@ class WoningPanel extends HTMLElement {
     if (el.dataset.veld === "helderheid") {
       el.blur();
       this._diensten([["light", "turn_on", { entity_id: el.dataset.lamp, brightness_pct: Number(el.value) }]], el.dataset.lamp);
+    }
+    if (el.dataset.veld === "volume") {
+      el.blur();
+      this._diensten([["media_player", "volume_set", { entity_id: el.dataset.speler, volume_level: Number(el.value) / 100 }]], el.dataset.speler);
+    }
+    if (el.dataset.veld === "bron") {
+      el.blur();
+      this._diensten([["media_player", "select_source", { entity_id: el.dataset.speler, source: el.value }]], el.dataset.speler);
     }
   }
 
@@ -603,7 +639,7 @@ class WoningPanel extends HTMLElement {
         : '<div class="kaart">Laden…</div>');
       return;
     }
-    const inhoud = { overzicht: () => this._overzicht(), ventilatie: () => this._ventilatie(), verlichting: () => this._verlichting() }[this._tab]();
+    const inhoud = { overzicht: () => this._overzicht(), ventilatie: () => this._ventilatie(), verlichting: () => this._verlichting(), media: () => this._media() }[this._tab]();
     const fout = this._fout || this._statsFout
       ? `<div class="kaart waarschuwing">Gegevens laden mislukt: ${esc(this._fout || this._statsFout)} <button class="link" data-actie="vernieuw">Opnieuw</button></div>`
       : "";
@@ -1034,6 +1070,111 @@ class WoningPanel extends HTMLElement {
     </div>`;
   }
 
+  // -- media ----------------------------------------------------------------
+
+  _media() {
+    const spelers = (this._data.media || []).filter((id) => this._st(id));
+    if (!spelers.length) return `<section class="kaart">Kies in de opties welke mediaspelers hier staan. ${this._optiesKnop()}</section>`;
+    const aan = spelers.filter((id) => MEDIA_AAN.has(this._st(id).state));
+    const uitBaar = aan.filter((id) => (this._st(id).attributes.supported_features || 0) & MF.TURN_OFF);
+    return `
+      <section class="kaart">
+        <div class="rij">
+          <div><div class="label">Media</div><div class="groot">${aan.length} <small>van ${spelers.length} aan</small></div></div>
+          <button class="knop licht" data-actie="media-alles-uit" ${!uitBaar.length || this._bezig.has("media-alles-uit") ? "disabled" : ""}>Alles uit</button>
+        </div>
+      </section>
+      <section class="spelers">${spelers.map((id) => this._speler(id)).join("")}</section>`;
+  }
+
+  _speler(id) {
+    const st = this._st(id);
+    const a = st.attributes || {};
+    const f = a.supported_features || 0;
+    const naam = a.friendly_name || id;
+    const weg = st.state === "unavailable" || st.state === "unknown";
+    const aan = MEDIA_AAN.has(st.state);
+    const speelt = st.state === "playing";
+    const bezig = this._bezig.has(id) ? "disabled" : "";
+    const tv = a.device_class === "tv";
+    const icoon = tv ? "mdi:television" : /soundbar/i.test(`${naam} ${id}`) ? "mdi:soundbar" : "mdi:speaker";
+    const titel = [a.media_title, a.media_artist || a.media_series_title].filter(Boolean).join(" · ");
+    const bron = a.app_name || a.source || "";
+    const status = [MEDIA_STATUS[st.state] || st.state, aan ? bron : ""].filter(Boolean).join(" · ");
+    const knop = (actie, icon, label, extra = "") =>
+      `<button class="rond" data-actie="${actie}" data-waarde="${esc(id)}" aria-label="${label}" ${bezig} ${extra}><ha-icon icon="${icon}"></ha-icon></button>`;
+    const bediening = [];
+    if (aan) {
+      if (f & MF.PREVIOUS_TRACK) bediening.push(knop("media-vorige", "mdi:skip-previous", "Vorige"));
+      if (f & (MF.PAUSE | MF.PLAY)) bediening.push(knop("media-afspelen", speelt ? "mdi:pause" : "mdi:play", speelt ? "Pauzeren" : "Afspelen"));
+      if (f & MF.NEXT_TRACK) bediening.push(knop("media-volgende", "mdi:skip-next", "Volgende"));
+    }
+    const dempen = a.is_volume_muted === true;
+    const volume = getal(a.volume_level);
+    let volumeRij = "";
+    if (aan && f & (MF.VOLUME_SET | MF.VOLUME_STEP | MF.VOLUME_MUTE)) {
+      volumeRij = `<div class="volume">
+        ${f & MF.VOLUME_MUTE ? knop("media-dempen", dempen ? "mdi:volume-off" : "mdi:volume-high", dempen ? "Geluid aan" : "Dempen") : ""}
+        ${f & MF.VOLUME_SET && volume !== null
+          ? `<input type="range" min="0" max="100" step="1" value="${Math.round(volume * 100)}" data-veld="volume" data-speler="${esc(id)}" aria-label="Volume ${esc(naam)}" ${bezig}>
+             <span class="sub vol-pct" id="vol-${esc(id)}">${Math.round(volume * 100)}%</span>`
+          : f & MF.VOLUME_STEP ? `${knop("media-zachter", "mdi:volume-minus", "Zachter")}${knop("media-harder", "mdi:volume-plus", "Harder")}` : ""}
+      </div>`;
+    }
+    const bronnen = Array.isArray(a.source_list) ? a.source_list : [];
+    const bronKeuze = aan && f & MF.SELECT_SOURCE && bronnen.length
+      ? `<label class="bron"><span class="sub">Bron</span><select data-veld="bron" data-speler="${esc(id)}" ${bezig}>
+          ${a.source && !bronnen.includes(a.source) ? `<option selected>${esc(a.source)}</option>` : ""}
+          ${bronnen.map((b) => `<option ${b === a.source ? "selected" : ""}>${esc(b)}</option>`).join("")}
+        </select></label>`
+      : "";
+    const plaatje = aan && a.entity_picture
+      ? `<span class="hoes" style="background-image:url('${esc(a.entity_picture)}')"></span>`
+      : `<span class="media-icoon ${aan ? "aan" : ""}"><ha-icon icon="${icoon}"></ha-icon></span>`;
+    const kanAan = f & MF.TURN_ON, kanUit = f & MF.TURN_OFF;
+    const aanUit = (aan ? kanUit : kanAan) && !weg
+      ? `<button class="schakelaar ${aan ? "aan" : ""}" role="switch" aria-checked="${aan}" aria-label="${esc(naam)} ${aan ? "uit" : "aan"}zetten" data-actie="media-aanuit" data-waarde="${esc(id)}" ${bezig}><span></span></button>`
+      : "";
+    return `<div class="speler ${aan ? "aan" : ""} ${weg ? "weg" : ""}">
+      <div class="lamp-kop">
+        ${plaatje}
+        <span class="lamp-tekst">
+          <span class="lamp-naam">${esc(naam)}</span>
+          <span class="sub">${esc(status)}</span>
+          ${aan && titel ? `<span class="media-titel">${esc(titel)}</span>` : ""}
+        </span>
+        ${aanUit}
+      </div>
+      ${bediening.length ? `<div class="bediening">${bediening.join("")}</div>` : ""}
+      ${volumeRij}
+      ${bronKeuze}
+    </div>`;
+  }
+
+  _mediaActie(actie, id) {
+    const st = this._st(id);
+    if (!st) return;
+    const d = { entity_id: id };
+    const stap = {
+      "media-aanuit": ["media_player", MEDIA_AAN.has(st.state) ? "turn_off" : "turn_on", d],
+      "media-vorige": ["media_player", "media_previous_track", d],
+      "media-afspelen": ["media_player", "media_play_pause", d],
+      "media-volgende": ["media_player", "media_next_track", d],
+      "media-dempen": ["media_player", "volume_mute", { ...d, is_volume_muted: st.attributes.is_volume_muted !== true }],
+      "media-zachter": ["media_player", "volume_down", d],
+      "media-harder": ["media_player", "volume_up", d],
+    }[actie];
+    if (stap) this._diensten([stap], id);
+  }
+
+  _mediaAllesUit() {
+    const aan = (this._data?.media || []).filter((id) => {
+      const st = this._st(id);
+      return st && MEDIA_AAN.has(st.state) && (st.attributes.supported_features || 0) & MF.TURN_OFF;
+    });
+    if (aan.length) this._diensten([["media_player", "turn_off", { entity_id: aan }]], "media-alles-uit");
+  }
+
   _optiesKnop() {
     return this._hass?.user?.is_admin ? '<div class="knoppen"><button class="knop" data-actie="opties">Opties wijzigen</button></div>' : "";
   }
@@ -1079,7 +1220,7 @@ const CSS = `
   .titel { font-size: 20px; font-weight: 400; margin-left: 4px; }
   .tabs {
     flex: none;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
     padding: 8px max(8px, calc((100% - 944px) / 2));
     background: var(--primary-background-color);
     border-bottom: 1px solid var(--wo-rand);
@@ -1218,6 +1359,23 @@ const CSS = `
   .schakelaar.aan { background: var(--wo-groen); }
   .schakelaar.aan span { transform: translateX(20px); }
   .schakelaar:disabled { opacity: .5; cursor: default; }
+  .spelers { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .speler { background: var(--wo-kaart); border: 1px solid var(--wo-rand); border-radius: var(--ha-card-border-radius, 12px); padding: 10px 12px; }
+  .speler.weg { opacity: .6; }
+  .speler .lamp-kop { gap: 10px; }
+  .media-icoon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--secondary-text-color) 14%, transparent); color: var(--secondary-text-color); }
+  .media-icoon.aan { background: color-mix(in srgb, var(--wo-groen) 18%, transparent); color: var(--wo-groen); }
+  .hoes { flex: none; width: 56px; height: 56px; border-radius: 8px; background: center / cover no-repeat var(--wo-rand); }
+  .speler .lamp-tekst { flex: 1; }
+  .media-titel { display: block; font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bediening { display: flex; justify-content: center; gap: 16px; margin-top: 10px; }
+  .rond { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--wo-rand); background: none; color: var(--primary-text-color); cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+  .rond:disabled { opacity: .5; cursor: default; }
+  .volume { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .volume input[type="range"] { flex: 1; margin: 0; accent-color: var(--wo-groen); }
+  .vol-pct { min-width: 38px; text-align: right; }
+  .bron { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .bron select { flex: 1; min-height: 36px; border-radius: 8px; border: 1px solid var(--wo-rand); background: var(--wo-kaart); color: var(--primary-text-color); font: inherit; padding: 0 8px; }
   input[type="range"] { width: 100%; margin: 10px 0 2px; accent-color: var(--lampkleur, var(--wo-groen)); height: 28px; }
 
   .grafiek { width: 100%; overflow: hidden; }

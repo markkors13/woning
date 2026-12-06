@@ -35,6 +35,13 @@ Add integration → Woning. De entiteiten en lampen zijn vooraf ingevuld; in de
 opties van de integratie kun je ze wijzigen of leegmaken om een onderdeel te
 verbergen.
 
+## Media
+
+Het tabblad **Media** toont de mediaspelers uit het oude dashboard
+"Media-apparaten" (de tv's en soundbars): aan/uit, wat er speelt, afspelen,
+volume, dempen en bronkeuze, afhankelijk van wat het apparaat ondersteunt.
+Welke spelers er staan, kies je in de opties van de integratie.
+
 ## Startpagina
 
 Home Assistant biedt een eigen paneel niet aan als startpagina. Onderaan het

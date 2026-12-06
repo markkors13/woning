@@ -6,6 +6,9 @@ DOMAIN = "woning"
 
 # Lampen voor het tabblad Verlichting (lijst, in deze volgorde getoond).
 CONF_LAMPEN = "lampen"
+# Mediaspelers voor het tabblad Media (lijst, in deze volgorde getoond).
+CONF_MEDIA = "media"
+LIJST_VELDEN = (CONF_LAMPEN, CONF_MEDIA)
 
 # (rol, domeinen, verplicht). Volgorde = volgorde in het formulier.
 ENTITEIT_VELDEN: list[tuple[str, list[str], bool]] = [
@@ -97,6 +100,15 @@ STANDAARD_LAMPEN = [
     "light.zolder_overloop",
     "light.buiten",
     "light.achterdeur",
+]
+
+# Het dashboard "Media-apparaten".
+STANDAARD_MEDIA = [
+    "media_player.sony_kd_55ag8",
+    "media_player.soundbar_woonkamer_2",
+    "media_player.lg_webos_tv_43uh610v_zb",
+    "media_player.lg_webos_tv_nano816na",
+    "media_player.soundbar_keuken",
 ]
 
 # Paneel.
