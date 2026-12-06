@@ -388,7 +388,6 @@ class WoningPanel extends HTMLElement {
       }
     }
     if (this._tab === "ventilatie" && oud(this._ventHistorie)) taken.push(this._laadVentHistorie());
-    if (this._tab === "media" && oud(this._mediaHist)) taken.push(this._laadMediaHistorie());
     if (!taken.length) return;
     Promise.all(taken).then(() => this._achtergrondRender());
   }
@@ -1244,33 +1243,6 @@ class WoningPanel extends HTMLElement {
     return sessies.filter((s) => s.tot > van);
   }
 
-  _mediaInfo(id) {
-    const hist = this._mediaHist;
-    if (!hist) return "";
-    const nu = Date.now();
-    const st = this._st(id);
-    const sessies = this._mediaSessies(this._mediaReeks(id, hist), hist.van, nu);
-    const middernacht = new Date(nu).setHours(0, 0, 0, 0);
-    const vandaag = som(sessies.map((s) => Math.max(0, s.tot - Math.max(s.van, middernacht))));
-    const regels = [];
-    let lopendVandaag = 0;
-    if (MEDIA_AAN.has(st.state)) {
-      const lopend = sessies.find((s) => s.loopt);
-      if (lopend) {
-        regels.push(lopend.van <= hist.van
-          ? `al meer dan ${Math.round((nu - hist.van) / UUR)} uur aan`
-          : `aan sinds ${this._dagTijd(lopend.van)} (${uren(nu - lopend.van)})`);
-        lopendVandaag = nu - Math.max(lopend.van, middernacht);
-      }
-    } else {
-      const vorige = sessies.filter((s) => !s.loopt).pop();
-      if (vorige) regels.push(`laatst aan tot ${this._dagTijd(vorige.tot)}`);
-    }
-    // Alleen als er vandaag meer was dan de lopende sessie.
-    if (vandaag > 0 && vandaag - lopendVandaag > 60_000) regels.push(`vandaag ${uren(vandaag)} aan`);
-    return regels.length ? `<span class="sub media-info">${regels.join(" · ")}</span>` : "";
-  }
-
   // "19:42", of "gisteren 22:10" / "ma 21:05" als het niet vandaag was.
   _dagTijd(t) {
     const d = new Date(t);
@@ -1280,26 +1252,6 @@ class WoningPanel extends HTMLElement {
     gisteren.setDate(gisteren.getDate() - 1);
     if (d.toDateString() === gisteren.toDateString()) return `gisteren ${this._tijd(t)}`;
     return `${this._tijd(t, { weekday: "short", day: "numeric", month: "short" })} ${this._tijd(t)}`;
-  }
-
-  async _laadMediaHistorie() {
-    const ids = this._data?.media || [];
-    if (!ids.length) return;
-    const nu = Date.now();
-    const van = nu - 2 * DAG;
-    const ruw = await this._ws({
-      type: "history/history_during_period",
-      start_time: new Date(van).toISOString(),
-      end_time: new Date(nu).toISOString(),
-      entity_ids: ids,
-      minimal_response: true,
-      no_attributes: true,
-      significant_changes_only: true,
-    });
-    if (!ruw) return;
-    const reeksen = {};
-    for (const id of ids) reeksen[id] = mediaRijen(ruw[id]);
-    this._mediaHist = { geladen: nu, van, reeksen };
   }
 
   _speler(id) {
@@ -1371,7 +1323,6 @@ class WoningPanel extends HTMLElement {
           <span class="lamp-naam">${esc(naam)}</span>
           <span class="sub">${esc(status)}</span>
           ${(aan || viaCast) && titel ? `<span class="media-titel">${esc(titel)}</span>` : ""}
-          ${this._mediaInfo(id)}
         </span>
         <button class="rond klein" data-actie="media-geschiedenis" data-waarde="${esc(id)}" aria-label="Geschiedenis ${esc(naam)}" title="Geschiedenis">${icoon("mdi:history")}</button>
         ${aanUit}
@@ -1756,7 +1707,6 @@ const CSS = `
   /* Verbindingslijn tussen de apparaten in één ruimte. */
   .groep-leden > .speler { position: relative; }
   .groep-leden > .speler + .speler::before { content: ""; position: absolute; left: 33px; top: -15px; height: 14px; border-left: 2px solid var(--wo-groen); }
-  .media-info { display: block; margin-top: 2px; }
   .rond.klein { width: 36px; height: 36px; flex: none; color: var(--secondary-text-color); }
   .rond.klein .mdi { width: 20px; height: 20px; }
   .dialoog-laag { position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }

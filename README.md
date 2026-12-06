@@ -44,9 +44,7 @@ Welke spelers er staan, kies je in de opties van de integratie.
 
 Elke speler staat in een kader met de naam van zijn ruimte (zoals ingesteld in
 Home Assistant); spelers in dezelfde ruimte staan daarin onder elkaar,
-verbonden met een lijn. Per speler zie je sinds
-wanneer hij aan staat en hoe lang hij vandaag aan was. De knop met de klok
-opent de geschiedenis van de afgelopen 24 uur of 7 dagen: een tijdlijn, het
+verbonden met een lijn. De knop met de klok opent de geschiedenis van de afgelopen 24 uur of 7 dagen: een tijdlijn, het
 volume, en per keer aanzetten van wanneer tot wanneer, met bron, app en wat
 er speelde.
 
