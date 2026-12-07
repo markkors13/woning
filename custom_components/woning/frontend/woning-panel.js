@@ -118,18 +118,6 @@ const STANDEN = [
   ["midden", "Midden"],
   ["hoog", "Hoog"],
 ];
-// Snelkoppelingen voor de afstandsbediening (Android TV Remote): een
-// app-link of pakketnaam voor remote.turn_on met `activity`.
-const TV_APPS = [
-  ["YouTube", "https://www.youtube.com"],
-  ["Netflix", "https://www.netflix.com/title"],
-  ["NPO Start", "nl.uitzendinggemist"],
-  ["Videoland", "nl.rtl.videoland.v2"],
-  ["Disney+", "https://www.disneyplus.com"],
-  ["Prime Video", "https://app.primevideo.com"],
-  ["Spotify", "com.spotify.tv.android"],
-];
-
 const STAND_KLEUR = { laag: "var(--wo-laag)", midden: "var(--wo-midden)", hoog: "var(--wo-hoog)" };
 
 const WEER = {
@@ -670,9 +658,7 @@ class WoningPanel extends HTMLElement {
       case "afstand-knop":
         this._afstandKnop(waarde, { command: doel.dataset.commando });
         break;
-      case "afstand-app":
-        this._afstandKnop(waarde, { activity: doel.dataset.app });
-        break;
+
       case "geschiedenis-sluit":
         this._sluitGeschiedenis();
         break;
@@ -1569,8 +1555,7 @@ class WoningPanel extends HTMLElement {
   // snel achter elkaar drukken moet kunnen.
   async _afstandKnop(remote, opdracht) {
     try {
-      if (opdracht.activity) await this._hass.callService("remote", "turn_on", { entity_id: remote, activity: opdracht.activity });
-      else await this._hass.callService("remote", "send_command", { entity_id: remote, command: opdracht.command });
+      await this._hass.callService("remote", "send_command", { entity_id: remote, command: opdracht.command });
     } catch (err) {
       this._melding(foutTekst(err));
     }
@@ -1597,9 +1582,6 @@ class WoningPanel extends HTMLElement {
         ${k("MUTE", "mdi:volume-off", "Dempen")}
         ${k("VOLUME_UP", "mdi:volume-plus", "Harder")}
         ${k("MEDIA_PLAY_PAUSE", "mdi:play", "Afspelen/pauze")}
-      </div>
-      <div class="afstand-apps">
-        ${TV_APPS.map(([app, link]) => `<button class="chip-knop" data-actie="afstand-app" data-waarde="${esc(remote)}" data-app="${esc(link)}">${esc(app)}</button>`).join("")}
       </div>
     </div>`;
   }
@@ -2053,7 +2035,7 @@ const CSS = `
   .rond.klein.actief { color: var(--primary-color); border-color: var(--primary-color); }
   .afstand { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--wo-rand); }
   .afstand-rij { display: flex; justify-content: center; gap: 16px; }
-  .afstand .rond:active, .dpad button:active, .chip-knop:active { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
+  .afstand .rond:active, .dpad button:active { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
   .afstand .aanuit { color: var(--error-color, #db4437); }
   .dpad {
     position: relative; width: 176px; height: 176px; border-radius: 50%;
@@ -2071,8 +2053,7 @@ const CSS = `
     left: 50px; top: 50px; width: 76px; height: 76px; font: 600 15px/1 inherit;
     background: var(--wo-kaart) !important; border: 1px solid var(--wo-rand) !important;
   }
-  .afstand-apps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  .chip-knop { border: 1px solid var(--wo-rand); background: none; color: var(--primary-text-color); border-radius: 16px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
   .volume input[type="range"] { flex: 1; margin: 0; accent-color: var(--wo-groen); }
   .vol-pct { min-width: 38px; text-align: right; }
   .bron { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
