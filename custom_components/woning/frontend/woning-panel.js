@@ -25,6 +25,13 @@ const TABS = [
 // Material Design Icons (Templarian/MaterialDesign, Apache 2.0) als inline
 // SVG: <ha-icon> is in een eigen paneel niet altijd geladen en blijft dan leeg.
 const MDI = {
+  "chevron-up": "M7.41 15.41L12 10.83L16.59 15.41L18 14L12 8L6 14L7.41 15.41Z",
+  "chevron-down": "M7.41 8.58L12 13.17L16.59 8.58L18 10L12 16L6 10L7.41 8.58Z",
+  "chevron-left": "M15.41 16.58L10.83 12L15.41 7.41L14 6L8 12L14 18L15.41 16.58Z",
+  "chevron-right": "M8.59 16.58L13.17 12L8.59 7.41L10 6L16 12L10 18L8.59 16.58Z",
+  "arrow-left": "M20 11V13H8L13.5 18.5L12.08 19.92L4.16 12L12.08 4.08L13.5 5.5L8 11H20Z",
+  "power": "M16.56 5.44L15.11 6.89C16.84 7.94 18 9.83 18 12A6 6 0 0 1 12 18A6 6 0 0 1 6 12C6 9.83 7.16 7.94 8.88 6.88L7.44 5.44C5.36 6.88 4 9.28 4 12A8 8 0 0 0 12 20A8 8 0 0 0 20 12C20 9.28 18.64 6.88 16.56 5.44M13 3H11V13H13",
+  "remote": "M9 2H15A2 2 0 0 1 17 4V20A2 2 0 0 1 15 22H9A2 2 0 0 1 7 20V4A2 2 0 0 1 9 2M12 5A2 2 0 0 0 10 7A2 2 0 0 0 12 9A2 2 0 0 0 14 7A2 2 0 0 0 12 5M10 12V14H11V12M13 12V14H14V12M10 16V18H11V16M13 16V18H14V16Z",
   "bed-outline": "M7 14C8.66 14 10 12.66 10 11C10 9.34 8.66 8 7 8C5.34 8 4 9.34 4 11C4 12.66 5.34 14 7 14M7 10C7.55 10 8 10.45 8 11C8 11.55 7.55 12 7 12C6.45 12 6 11.550 6 11C6 10.45 6.45 10 7 10M19 7H11V15H3V5H1V20H3V17H21V20H23V11C23 8.79 21.21 7 19 7M21 15H13V9H19C20.1 9 21 9.9 21 11Z",
   "countertop-outline": "M22 10H18V7C18 5.34 16.66 4 15 4S12 5.34 12 7H14C14 6.45 14.45 6 15 6S16 6.45 16 7V10H8C9.1 10 10 9.1 10 8V4H4V8C4 9.1 4.9 10 6 10H2V12H4V20H20V12H22V10M6 6H8V8H6V6M6 18V12H11V18H6M18 18H13V12H18V18Z",
   "desk": "M3 6H21C21.55 6 22 6.45 22 7C22 7.55 21.55 8 21 8V19H19V17H15V19H13V8H5V19H3V8C2.45 8 2 7.55 2 7C2 6.45 2.45 6 3 6M16 10.5V11H18V10.5C18 10.22 17.78 10 17.5 10H16.5C16.22 10 16 10.22 16 10.5M16 14.5V15H18V14.5C18 14.22 17.78 14 17.5 14H16.5C16.22 14 16 14.22 16 14.5Z",
@@ -111,6 +118,18 @@ const STANDEN = [
   ["midden", "Midden"],
   ["hoog", "Hoog"],
 ];
+// Snelkoppelingen voor de afstandsbediening (Android TV Remote): een
+// app-link of pakketnaam voor remote.turn_on met `activity`.
+const TV_APPS = [
+  ["YouTube", "https://www.youtube.com"],
+  ["Netflix", "https://www.netflix.com/title"],
+  ["NPO Start", "nl.uitzendinggemist"],
+  ["Videoland", "nl.rtl.videoland.v2"],
+  ["Disney+", "https://www.disneyplus.com"],
+  ["Prime Video", "https://app.primevideo.com"],
+  ["Spotify", "com.spotify.tv.android"],
+];
+
 const STAND_KLEUR = { laag: "var(--wo-laag)", midden: "var(--wo-midden)", hoog: "var(--wo-hoog)" };
 
 const WEER = {
@@ -640,6 +659,19 @@ class WoningPanel extends HTMLElement {
         break;
       case "media-geschiedenis":
         this._openGeschiedenis(waarde);
+        break;
+      case "afstand-open": {
+        const sleutel = `afstand:${waarde}`;
+        if (this._uitgeklapt.has(sleutel)) this._uitgeklapt.delete(sleutel);
+        else this._uitgeklapt.add(sleutel);
+        this._render();
+        break;
+      }
+      case "afstand-knop":
+        this._afstandKnop(waarde, { command: doel.dataset.commando });
+        break;
+      case "afstand-app":
+        this._afstandKnop(waarde, { activity: doel.dataset.app });
         break;
       case "geschiedenis-sluit":
         this._sluitGeschiedenis();
@@ -1499,6 +1531,8 @@ class WoningPanel extends HTMLElement {
       ? `<span class="hoes" style="background-image:url('${esc(media.entity_picture)}')"></span>`
       : `<span class="media-icoon ${aan || viaCast ? "aan" : ""}">${icoon(apparaatIcoon)}</span>`;
     const kanAan = f & MF.TURN_ON, kanUit = f & MF.TURN_OFF;
+    const afstand = weg ? null : this._afstandVoor(id);
+    const afstandOpen = this._uitgeklapt.has(`afstand:${id}`);
     const aanUit = (aan ? kanUit : kanAan) && !weg
       ? `<button class="schakelaar ${aan ? "aan" : ""}" role="switch" aria-checked="${aan}" aria-label="${esc(naam)} ${aan ? "uit" : "aan"}zetten" data-actie="media-aanuit" data-waarde="${esc(id)}" ${bezig}><span></span></button>`
       : "";
@@ -1510,12 +1544,63 @@ class WoningPanel extends HTMLElement {
           <span class="sub">${esc(status)}</span>
           ${(aan || viaCast) && titel ? `<span class="media-titel">${esc(titel)}</span>` : ""}
         </span>
+        ${afstand ? `<button class="rond klein ${afstandOpen ? "actief" : ""}" data-actie="afstand-open" data-waarde="${esc(id)}" aria-label="Afstandsbediening ${esc(naam)}" aria-expanded="${afstandOpen}" title="Afstandsbediening">${icoon("mdi:remote")}</button>` : ""}
         <button class="rond klein" data-actie="media-geschiedenis" data-waarde="${esc(id)}" aria-label="Geschiedenis ${esc(naam)}" title="Geschiedenis">${icoon("mdi:history")}</button>
         ${aanUit}
       </div>
-      ${bediening.length ? `<div class="bediening">${bediening.join("")}</div>` : ""}
-      ${volumeRij}
-      ${bronKeuze}
+      ${afstand && afstandOpen
+        // De afstandsbediening heeft eigen afspeel- en volumeknoppen.
+        ? `${bronKeuze}${this._afstandsbediening(afstand, naam)}`
+        : `${bediening.length ? `<div class="bediening">${bediening.join("")}</div>` : ""}${volumeRij}${bronKeuze}`}
+    </div>`;
+  }
+
+  // Afstandsbediening bij een speler: de remote-entiteit van hetzelfde
+  // apparaat, alleen van Android TV Remote (die kent de Android-toetsnamen).
+  _afstandVoor(id) {
+    const apparaat = this._hass?.entities?.[id]?.device_id;
+    if (!apparaat) return null;
+    return Object.values(this._hass.entities).find(
+      (e) => e.device_id === apparaat && e.entity_id.startsWith("remote.") && e.platform === "androidtv_remote",
+    )?.entity_id || null;
+  }
+
+  // Knoppen meteen doorsturen, zonder de knoppen tussendoor uit te schakelen:
+  // snel achter elkaar drukken moet kunnen.
+  async _afstandKnop(remote, opdracht) {
+    try {
+      if (opdracht.activity) await this._hass.callService("remote", "turn_on", { entity_id: remote, activity: opdracht.activity });
+      else await this._hass.callService("remote", "send_command", { entity_id: remote, command: opdracht.command });
+    } catch (err) {
+      this._melding(foutTekst(err));
+    }
+  }
+
+  _afstandsbediening(remote, naam) {
+    const k = (commando, icon, label, klasse = "") =>
+      `<button class="rond ${klasse}" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="${commando}" aria-label="${label}" title="${label}">${icoon(icon)}</button>`;
+    return `<div class="afstand" role="group" aria-label="Afstandsbediening ${esc(naam)}">
+      <div class="afstand-rij">
+        ${k("POWER", "mdi:power", "Aan/uit", "aanuit")}
+        ${k("BACK", "mdi:arrow-left", "Terug")}
+        ${k("HOME", "mdi:home-outline", "Home")}
+      </div>
+      <div class="dpad">
+        <button class="dpad-knop boven" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_UP" aria-label="Omhoog">${icoon("mdi:chevron-up")}</button>
+        <button class="dpad-knop links" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_LEFT" aria-label="Links">${icoon("mdi:chevron-left")}</button>
+        <button class="dpad-ok" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_CENTER" aria-label="OK">OK</button>
+        <button class="dpad-knop rechts" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_RIGHT" aria-label="Rechts">${icoon("mdi:chevron-right")}</button>
+        <button class="dpad-knop onder" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_DOWN" aria-label="Omlaag">${icoon("mdi:chevron-down")}</button>
+      </div>
+      <div class="afstand-rij">
+        ${k("VOLUME_DOWN", "mdi:volume-minus", "Zachter")}
+        ${k("MUTE", "mdi:volume-off", "Dempen")}
+        ${k("VOLUME_UP", "mdi:volume-plus", "Harder")}
+        ${k("MEDIA_PLAY_PAUSE", "mdi:play", "Afspelen/pauze")}
+      </div>
+      <div class="afstand-apps">
+        ${TV_APPS.map(([app, link]) => `<button class="chip-knop" data-actie="afstand-app" data-waarde="${esc(remote)}" data-app="${esc(link)}">${esc(app)}</button>`).join("")}
+      </div>
     </div>`;
   }
 
@@ -1965,6 +2050,29 @@ const CSS = `
   .rond { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--wo-rand); background: none; color: var(--primary-text-color); cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
   .rond:disabled { opacity: .5; cursor: default; }
   .volume { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .rond.klein.actief { color: var(--primary-color); border-color: var(--primary-color); }
+  .afstand { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--wo-rand); }
+  .afstand-rij { display: flex; justify-content: center; gap: 16px; }
+  .afstand .rond:active, .dpad button:active, .chip-knop:active { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
+  .afstand .aanuit { color: var(--error-color, #db4437); }
+  .dpad {
+    position: relative; width: 176px; height: 176px; border-radius: 50%;
+    background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+    border: 1px solid var(--wo-rand);
+  }
+  .dpad button { position: absolute; border: none; background: none; color: var(--primary-text-color); cursor: pointer; display: grid; place-items: center; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+  .dpad-knop { width: 52px; height: 52px; }
+  .dpad-knop .mdi { width: 30px; height: 30px; }
+  .dpad-knop.boven { top: 4px; left: 62px; }
+  .dpad-knop.onder { bottom: 4px; left: 62px; }
+  .dpad-knop.links { left: 4px; top: 62px; }
+  .dpad-knop.rechts { right: 4px; top: 62px; }
+  .dpad-ok {
+    left: 50px; top: 50px; width: 76px; height: 76px; font: 600 15px/1 inherit;
+    background: var(--wo-kaart) !important; border: 1px solid var(--wo-rand) !important;
+  }
+  .afstand-apps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .chip-knop { border: 1px solid var(--wo-rand); background: none; color: var(--primary-text-color); border-radius: 16px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .volume input[type="range"] { flex: 1; margin: 0; accent-color: var(--wo-groen); }
   .vol-pct { min-width: 38px; text-align: right; }
   .bron { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
