@@ -235,6 +235,9 @@ const PIJLEN = (op, neer, links, rechts, ok) => ({
 });
 // Integraties waarvan het mediaplaatje niet getoond wordt.
 const GEEN_HOES = new Set(["lghorizon"]);
+// Integraties zonder geschiedenisknop: de Ziggo Mediabox staat in
+// configuration.yaml uitgesloten van de recorder, de geschiedenis is leeg.
+const GEEN_GESCHIEDENIS = new Set(["lghorizon"]);
 
 const AFSTAND_TOETSEN = {
   // Android TV Remote (Google TV Streamer).
@@ -1593,7 +1596,7 @@ class WoningPanel extends HTMLElement {
           ${(aan || viaCast) && titel ? `<span class="media-titel">${esc(titel)}</span>` : ""}
         </span>
         ${afstand ? `<button class="rond klein ${afstandOpen ? "actief" : ""}" data-actie="afstand-open" data-waarde="${esc(id)}" aria-label="Afstandsbediening ${esc(naam)}" aria-expanded="${afstandOpen}" title="Afstandsbediening">${icoon("mdi:remote")}</button>` : ""}
-        <button class="rond klein" data-actie="media-geschiedenis" data-waarde="${esc(id)}" aria-label="Geschiedenis ${esc(naam)}" title="Geschiedenis">${icoon("mdi:history")}</button>
+        ${GEEN_GESCHIEDENIS.has(this._hass.entities?.[id]?.platform) ? "" : `<button class="rond klein" data-actie="media-geschiedenis" data-waarde="${esc(id)}" aria-label="Geschiedenis ${esc(naam)}" title="Geschiedenis">${icoon("mdi:history")}</button>`}
         ${aanUit}
       </div>
       ${afstand && afstandOpen
