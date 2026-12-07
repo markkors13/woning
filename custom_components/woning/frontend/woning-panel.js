@@ -483,7 +483,12 @@ class WoningPanel extends HTMLElement {
   _stateSleutel() {
     const states = this._hass?.states || {};
     if (!this._ids || this._idsVoor !== this._data) {
-      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...(this._data?.media || []), ...(this._data?.media_cast || [])];
+      // Ook de leden van lampgroepen: een onbereikbaar lid verandert de groep niet.
+      const leden = (this._data?.lampen || []).flatMap((id) => {
+        const lijst = this._st(id)?.attributes?.entity_id;
+        return Array.isArray(lijst) ? lijst : [];
+      });
+      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...leden, ...(this._data?.media || []), ...(this._data?.media_cast || [])];
       this._idsVoor = this._data;
     }
     return this._ids.map((id) => states[id]?.last_updated || "").join("|");
@@ -687,14 +692,26 @@ class WoningPanel extends HTMLElement {
 
   // -- verlichting ----------------------------------------------------------
 
+  // Een onbereikbare lamp (schakelaar uit, dus geen stroom) telt als uit. Een
+  // Hue-groep onthoudt de laatste stand van onbereikbare lampen; tel daarom
+  // alleen de bereikbare leden mee.
+  _lampAan(id) {
+    const st = this._st(id);
+    if (st?.state !== "on") return false;
+    const leden = st.attributes?.entity_id;
+    if (!Array.isArray(leden)) return true;
+    const bekend = leden.map((lid) => this._st(lid)).filter(Boolean);
+    return !bekend.length || bekend.some((lid) => lid.state === "on");
+  }
+
   _schakelLamp(id) {
     const st = this._st(id);
-    if (!st || st.state === "unavailable") return;
-    this._diensten([["light", st.state === "on" ? "turn_off" : "turn_on", { entity_id: id }]], id);
+    if (!st || st.state === "unavailable" || st.state === "unknown") return;
+    this._diensten([["light", this._lampAan(id) ? "turn_off" : "turn_on", { entity_id: id }]], id);
   }
 
   _allesUit() {
-    const aan = (this._data?.lampen || []).filter((id) => this._st(id)?.state === "on");
+    const aan = (this._data?.lampen || []).filter((id) => this._lampAan(id));
     if (aan.length) this._diensten([["light", "turn_off", { entity_id: aan }]], "alles-uit");
   }
 
@@ -1111,7 +1128,7 @@ class WoningPanel extends HTMLElement {
   _verlichting() {
     const lampen = this._data.lampen || [];
     if (!lampen.length) return `<section class="kaart">Kies in de opties welke lampen hier staan. ${this._optiesKnop()}</section>`;
-    const aan = lampen.filter((id) => this._st(id)?.state === "on");
+    const aan = lampen.filter((id) => this._lampAan(id));
     return `
       <section class="kaart">
         <div class="rij">
@@ -1127,13 +1144,13 @@ class WoningPanel extends HTMLElement {
     const a = st?.attributes || {};
     const naam = a.friendly_name || id;
     const weg = !st || st.state === "unavailable" || st.state === "unknown";
-    const aan = st?.state === "on";
+    const aan = this._lampAan(id);
     const modi = a.supported_color_modes || [];
     const dimbaar = modi.some((m) => m !== "onoff");
     const pct = aan && getal(a.brightness) !== null ? Math.max(1, Math.round((a.brightness / 255) * 100)) : null;
     const leden = Array.isArray(a.entity_id) ? a.entity_id.length : 0;
     const kleur = aan ? lampKleur(a) : "var(--wo-rand)";
-    const status = weg ? "niet beschikbaar" : aan ? (pct === null ? "aan" : `aan · <span id="pct-${esc(id)}">${pct}%</span>`) : "uit";
+    const status = weg ? "uit · niet bereikbaar" : aan ? (pct === null ? "aan" : `aan · <span id="pct-${esc(id)}">${pct}%</span>`) : "uit";
     const bezig = this._bezig.has(id);
     return `<div class="lamp ${aan ? "aan" : ""}" style="--lampkleur:${kleur}">
       <div class="lamp-kop">
