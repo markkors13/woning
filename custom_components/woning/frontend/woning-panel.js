@@ -40,6 +40,10 @@ const MDI = {
   "close": "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
   "history": "M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3",
   "pause": "M14,19H18V5H14M6,19H10V5H6V19Z",
+  "play-pause": "M3,5V19L11,12M13,19H16V5H13M18,5V19H21V5",
+  "plus": "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  "minus": "M19,13H5V11H19V13Z",
+  "format-list-bulleted": "M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z",
   "play": "M8,5.14V19.14L19,12.14L8,5.14Z",
   "skip-next": "M16,18H18V6H16M6,18L14.5,12L6,6V18Z",
   "skip-previous": "M6,18V6H8V18H6M9.5,12L18,6V18L9.5,12Z",
@@ -221,6 +225,42 @@ const vervang = (doel, html) => {
 };
 
 const SCROLL_RUST_MS = 400;
+
+const PIJLEN = (op, neer, links, rechts, ok) => ({
+  op: [op, "mdi:chevron-up", "Omhoog"],
+  neer: [neer, "mdi:chevron-down", "Omlaag"],
+  links: [links, "mdi:chevron-left", "Links"],
+  rechts: [rechts, "mdi:chevron-right", "Rechts"],
+  ok: [ok, "", "OK"],
+});
+const AFSTAND_TOETSEN = {
+  // Android TV Remote (Google TV Streamer).
+  androidtv_remote: {
+    ...PIJLEN("DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT", "DPAD_CENTER"),
+    aan: ["POWER", "mdi:power", "Aan/uit"],
+    terug: ["BACK", "mdi:arrow-left", "Terug"],
+    home: ["HOME", "mdi:home-outline", "Home"],
+    zachter: ["VOLUME_DOWN", "mdi:volume-minus", "Zachter"],
+    dempen: ["MUTE", "mdi:volume-off", "Dempen"],
+    harder: ["VOLUME_UP", "mdi:volume-plus", "Harder"],
+    afspelen: ["MEDIA_PLAY_PAUSE", "mdi:play", "Afspelen/pauze"],
+    boven: ["aan", "terug", "home"],
+    onder: ["zachter", "dempen", "harder", "afspelen"],
+  },
+  // LG Horizon (Ziggo Mediabox); het volume loopt via de soundbar.
+  lghorizon: {
+    ...PIJLEN("ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"),
+    aan: ["Power", "mdi:power", "Aan/uit"],
+    terug: ["Escape", "mdi:arrow-left", "Terug"],
+    home: ["MediaTopMenu", "mdi:home-outline", "Menu"],
+    gids: ["Guide", "mdi:format-list-bulleted", "Tv-gids"],
+    zenderNeer: ["ChannelDown", "mdi:minus", "Vorige zender"],
+    zenderOp: ["ChannelUp", "mdi:plus", "Volgende zender"],
+    afspelen: ["MediaPlayPause", "mdi:play-pause", "Afspelen/pauze"],
+    boven: ["aan", "terug", "home", "gids"],
+    onder: ["zenderNeer", "afspelen", "zenderOp"],
+  },
+};
 
 // Wat er al geladen is, voor de volgende keer dat het paneel opent: HA maakt
 // het paneel bij elk bezoek opnieuw aan. Zo staat alles er meteen en wordt
@@ -1483,7 +1523,7 @@ class WoningPanel extends HTMLElement {
     const aan = MEDIA_AAN.has(st.state);
     const bezig = this._bezig.has(id) ? "disabled" : "";
     const tv = a.device_class === "tv";
-    const apparaatIcoon = tv ? "mdi:television" : /soundbar/i.test(`${naam} ${id}`) ? "mdi:soundbar" : "mdi:speaker";
+    const apparaatIcoon = tv || a.device_class === "receiver" ? "mdi:television" : /soundbar/i.test(`${naam} ${id}`) ? "mdi:soundbar" : "mdi:speaker";
     // Speelt er iets via Chromecast, dan komen titel, hoes en afspeelknoppen
     // van de Cast-speler; aan/uit, volume en bron blijven van de speler zelf.
     const cast = this._castVoor(id);
@@ -1558,12 +1598,12 @@ class WoningPanel extends HTMLElement {
   }
 
   // Afstandsbediening bij een speler: de remote-entiteit van hetzelfde
-  // apparaat, alleen van Android TV Remote (die kent de Android-toetsnamen).
+  // apparaat, alleen van integraties waarvan de toetsnamen bekend zijn.
   _afstandVoor(id) {
     const apparaat = this._hass?.entities?.[id]?.device_id;
     if (!apparaat) return null;
     return Object.values(this._hass.entities).find(
-      (e) => e.device_id === apparaat && e.entity_id.startsWith("remote.") && e.platform === "androidtv_remote",
+      (e) => e.device_id === apparaat && e.entity_id.startsWith("remote.") && AFSTAND_TOETSEN[e.platform],
     )?.entity_id || null;
   }
 
@@ -1578,27 +1618,22 @@ class WoningPanel extends HTMLElement {
   }
 
   _afstandsbediening(remote, naam) {
-    const k = (commando, icon, label, klasse = "") =>
-      `<button class="rond ${klasse}" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="${commando}" aria-label="${label}" title="${label}">${icoon(icon)}</button>`;
+    const toetsen = AFSTAND_TOETSEN[this._hass.entities[remote]?.platform];
+    const k = (rol, klasse = "") => {
+      const [commando, icon, label] = toetsen[rol];
+      return `<button class="rond ${klasse}" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="${commando}" aria-label="${label}" title="${label}">${icoon(icon)}</button>`;
+    };
+    const d = (rol, klasse) => {
+      const [commando, icon, label] = toetsen[rol];
+      return `<button class="${klasse}" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="${commando}" aria-label="${label}">${rol === "ok" ? "OK" : icoon(icon)}</button>`;
+    };
+    const rij = (rollen) => `<div class="afstand-rij">${rollen.map((rol) => k(rol, rol === "aan" ? "aanuit" : "")).join("")}</div>`;
     return `<div class="afstand" role="group" aria-label="Afstandsbediening ${esc(naam)}">
-      <div class="afstand-rij">
-        ${k("POWER", "mdi:power", "Aan/uit", "aanuit")}
-        ${k("BACK", "mdi:arrow-left", "Terug")}
-        ${k("HOME", "mdi:home-outline", "Home")}
-      </div>
+      ${rij(toetsen.boven)}
       <div class="dpad">
-        <button class="dpad-knop boven" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_UP" aria-label="Omhoog">${icoon("mdi:chevron-up")}</button>
-        <button class="dpad-knop links" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_LEFT" aria-label="Links">${icoon("mdi:chevron-left")}</button>
-        <button class="dpad-ok" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_CENTER" aria-label="OK">OK</button>
-        <button class="dpad-knop rechts" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_RIGHT" aria-label="Rechts">${icoon("mdi:chevron-right")}</button>
-        <button class="dpad-knop onder" data-actie="afstand-knop" data-waarde="${esc(remote)}" data-commando="DPAD_DOWN" aria-label="Omlaag">${icoon("mdi:chevron-down")}</button>
+        ${d("op", "dpad-knop boven")}${d("links", "dpad-knop links")}${d("ok", "dpad-ok")}${d("rechts", "dpad-knop rechts")}${d("neer", "dpad-knop onder")}
       </div>
-      <div class="afstand-rij">
-        ${k("VOLUME_DOWN", "mdi:volume-minus", "Zachter")}
-        ${k("MUTE", "mdi:volume-off", "Dempen")}
-        ${k("VOLUME_UP", "mdi:volume-plus", "Harder")}
-        ${k("MEDIA_PLAY_PAUSE", "mdi:play", "Afspelen/pauze")}
-      </div>
+      ${rij(toetsen.onder)}
     </div>`;
   }
 
