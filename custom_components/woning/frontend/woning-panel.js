@@ -7,6 +7,14 @@
  * energietotalen uit de statistieken en de ventilatiestand uit de geschiedenis.
  */
 
+// Verlichting per verdieping. Kamers zijn Hue-kamers (lichtgroepen); hun
+// lampen en scènes komen uit Home Assistant. `zone` = Hue-zone met de scènes
+// voor de hele verdieping.
+const INDELING = [
+  { naam: "Benedenverdieping", zone: "light.benedenverdieping", kamers: ["light.woonkamer", "light.keuken", "light.buiten"] },
+  { naam: "Bovenverdieping", zone: null, kamers: ["light.slaapkamer", "light.mara"] },
+];
+
 const TABS = [
   ["overzicht", "Overzicht"],
   ["ventilatie", "Ventilatie"],
@@ -247,6 +255,8 @@ class WoningPanel extends HTMLElement {
     this._voorspelling = null;
     this._ventHistorie = null;
     this._bezig = new Set();
+    // Kamers waarvan de losse lampen zichtbaar zijn.
+    this._uitgeklapt = new Set();
   }
 
   // -- levenscyclus ---------------------------------------------------------
@@ -484,11 +494,11 @@ class WoningPanel extends HTMLElement {
     const states = this._hass?.states || {};
     if (!this._ids || this._idsVoor !== this._data) {
       // Ook de leden van lampgroepen: een onbereikbaar lid verandert de groep niet.
-      const leden = (this._data?.lampen || []).flatMap((id) => {
+      const leden = [...(this._data?.lampen || []), ...INDELING.flatMap((v) => v.kamers)].flatMap((id) => {
         const lijst = this._st(id)?.attributes?.entity_id;
         return Array.isArray(lijst) ? lijst : [];
       });
-      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...leden, ...(this._data?.media || []), ...(this._data?.media_cast || [])];
+      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...INDELING.flatMap((v) => v.kamers), ...leden, ...(this._data?.media || []), ...(this._data?.media_cast || [])];
       this._idsVoor = this._data;
     }
     return this._ids.map((id) => states[id]?.last_updated || "").join("|");
@@ -598,6 +608,21 @@ class WoningPanel extends HTMLElement {
       case "alles-uit":
         this._allesUit();
         break;
+      case "lampen-samen": {
+        // Verdieping: iets aan -> alles uit, anders alles aan.
+        const ids = waarde.split(",");
+        const aan = ids.some((id) => this._lampAan(id));
+        this._diensten([["light", aan ? "turn_off" : "turn_on", { entity_id: ids }]], waarde);
+        break;
+      }
+      case "scene":
+        this._diensten([["scene", "turn_on", { entity_id: waarde }]], waarde);
+        break;
+      case "uitklappen":
+        if (this._uitgeklapt.has(waarde)) this._uitgeklapt.delete(waarde);
+        else this._uitgeklapt.add(waarde);
+        this._render();
+        break;
       case "media-aanuit":
       case "media-vorige":
       case "media-afspelen":
@@ -653,7 +678,7 @@ class WoningPanel extends HTMLElement {
     const el = ev.target;
     if (el.dataset.veld === "helderheid") {
       el.blur();
-      this._diensten([["light", "turn_on", { entity_id: el.dataset.lamp, brightness_pct: Number(el.value) }]], el.dataset.lamp);
+      this._diensten([["light", "turn_on", { entity_id: el.dataset.lamp.split(","), brightness_pct: Number(el.value) }]], el.dataset.lamp);
     }
     if (el.dataset.veld === "volume") {
       el.blur();
@@ -711,7 +736,7 @@ class WoningPanel extends HTMLElement {
   }
 
   _allesUit() {
-    const aan = (this._data?.lampen || []).filter((id) => this._lampAan(id));
+    const aan = INDELING.flatMap((v) => v.kamers).filter((id) => this._lampAan(id));
     if (aan.length) this._diensten([["light", "turn_off", { entity_id: aan }]], "alles-uit");
   }
 
@@ -1126,44 +1151,118 @@ class WoningPanel extends HTMLElement {
   // -- Verlichting ----------------------------------------------------------
 
   _verlichting() {
-    const lampen = this._data.lampen || [];
-    if (!lampen.length) return `<section class="kaart">Kies in de opties welke lampen hier staan. ${this._optiesKnop()}</section>`;
+    const kamers = INDELING.flatMap((v) => v.kamers).filter((id) => this._st(id));
+    if (!kamers.length) return `<section class="kaart">Geen van de lichtgroepen van de indeling gevonden.</section>`;
+    const lampen = kamers.flatMap((id) => this._leden(id));
     const aan = lampen.filter((id) => this._lampAan(id));
     return `
       <section class="kaart">
         <div class="rij">
-          <div><div class="label">Verlichting</div><div class="groot">${aan.length} <small>van ${lampen.length} aan</small></div></div>
+          <div><div class="label">Verlichting</div><div class="groot">${aan.length} <small>van ${lampen.length} lampen aan</small></div></div>
           <button class="knop licht" data-actie="alles-uit" ${!aan.length || this._bezig.has("alles-uit") ? "disabled" : ""}>Alles uit</button>
         </div>
       </section>
-      <section class="lampen">${lampen.map((id) => this._lamp(id)).join("")}</section>`;
+      <div class="verdiepingen">${INDELING.map((v) => this._verdieping(v)).join("")}</div>`;
   }
 
-  _lamp(id) {
+  // Lampen van een lichtgroep; een losse lamp is zijn eigen enige lid.
+  _leden(id) {
+    const lijst = this._st(id)?.attributes?.entity_id;
+    return Array.isArray(lijst) ? lijst.filter((lid) => this._st(lid)) : [id];
+  }
+
+  // Hue-scènes van een kamer of zone, op naam gesorteerd en zonder dubbele namen.
+  _scenes(id) {
+    const groep = this._st(id)?.attributes?.friendly_name;
+    if (!groep) return [];
+    const gezien = new Set();
+    return Object.values(this._hass?.states || {})
+      .filter((st) => st.entity_id.startsWith("scene.") && st.attributes?.group_name === groep && st.state !== "unavailable")
+      .map((st) => ({ id: st.entity_id, naam: st.attributes.name || st.attributes.friendly_name }))
+      .sort((x, y) => x.naam.localeCompare(y.naam, "nl"))
+      .filter((sc) => !gezien.has(sc.naam) && gezien.add(sc.naam));
+  }
+
+  _helderheid(id) {
+    const b = getal(this._st(id)?.attributes?.brightness);
+    return this._lampAan(id) && b !== null ? Math.max(1, Math.round((b / 255) * 100)) : null;
+  }
+
+  _dimbaar(id) {
+    return (this._st(id)?.attributes?.supported_color_modes || []).some((m) => m !== "onoff");
+  }
+
+  // Dimmer: ook als het licht uit is; schuiven zet het aan op die stand.
+  _dimmer(ids, naam, pct) {
+    const sleutel = ids.join(",");
+    return `<input type="range" class="${pct === null ? "uit" : ""}" min="1" max="100" step="1" value="${pct ?? 100}" data-veld="helderheid" data-lamp="${esc(sleutel)}" aria-label="Helderheid ${esc(naam)}" ${this._bezig.has(sleutel) ? "disabled" : ""}>`;
+  }
+
+  _sceneKnoppen(id) {
+    const scenes = this._scenes(id);
+    if (!scenes.length) return "";
+    return `<div class="scenes">${scenes
+      .map((sc) => `<button class="scene" data-actie="scene" data-waarde="${esc(sc.id)}" ${this._bezig.has(sc.id) ? "disabled" : ""}>${esc(sc.naam)}</button>`)
+      .join("")}</div>`;
+  }
+
+  _verdieping(v) {
+    const kamers = v.kamers.filter((id) => this._st(id));
+    if (!kamers.length) return "";
+    const aan = kamers.filter((id) => this._lampAan(id));
+    // Dimmen: de kamers die aan zijn; staat alles uit, dan allemaal.
+    const dimKamers = (aan.length ? aan : kamers).filter((id) => this._dimbaar(id));
+    const pcts = aan.map((id) => this._helderheid(id)).filter((p) => p !== null);
+    const pct = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null;
+    const sleutel = kamers.join(",");
+    return `<section class="kaart verdieping">
+      <div class="lamp-kop">
+        <div class="lamp-tekst groei"><span class="verdieping-naam">${esc(v.naam)}</span><span class="sub">${aan.length ? `${aan.length} van ${kamers.length} kamers aan` : "alles uit"}</span></div>
+        <button class="schakelaar ${aan.length ? "aan" : ""}" role="switch" aria-checked="${aan.length > 0}" aria-label="${esc(v.naam)}" data-actie="lampen-samen" data-waarde="${esc(sleutel)}" ${this._bezig.has(sleutel) ? "disabled" : ""}><span></span></button>
+      </div>
+      ${dimKamers.length ? this._dimmer(dimKamers, v.naam, pct) : ""}
+      ${v.zone && this._st(v.zone) ? this._sceneKnoppen(v.zone) : ""}
+      ${kamers.map((id) => this._kamer(id)).join("")}
+    </section>`;
+  }
+
+  _kamer(id) {
     const st = this._st(id);
-    const a = st?.attributes || {};
-    const naam = a.friendly_name || id;
+    const naam = st.attributes?.friendly_name || id;
+    const weg = st.state === "unavailable" || st.state === "unknown";
+    const aan = this._lampAan(id);
+    const pct = this._helderheid(id);
+    const leden = this._leden(id);
+    const open = this._uitgeklapt.has(id);
+    const status = weg ? "niet bereikbaar" : aan ? (pct === null ? "aan" : `aan · <span id="pct-${esc(id)}">${pct}%</span>`) : "uit";
+    const kleur = aan ? lampKleur(st.attributes || {}) : "var(--wo-rand)";
+    return `<div class="kamer ${aan ? "aan" : ""}" style="--lampkleur:${kleur}">
+      <div class="lamp-kop">
+        <div class="lamp-tekst groei">
+          <span class="lamp-naam">${esc(naam)}</span>
+          <span class="sub">${status} · <button class="uitklap" data-actie="uitklappen" data-waarde="${esc(id)}" aria-expanded="${open}">${leden.length} ${leden.length === 1 ? "lamp" : "lampen"} ${open ? "▴" : "▾"}</button></span>
+        </div>
+        <button class="schakelaar ${aan ? "aan" : ""}" role="switch" aria-checked="${aan}" aria-label="${esc(naam)}" data-actie="lamp" data-waarde="${esc(id)}" ${weg || this._bezig.has(id) ? "disabled" : ""}><span></span></button>
+      </div>
+      ${!weg && this._dimbaar(id) ? this._dimmer([id], naam, pct) : ""}
+      ${this._sceneKnoppen(id)}
+      ${open ? `<div class="losse-lampen">${leden.map((lid) => this._losseLamp(lid)).join("")}</div>` : ""}
+    </div>`;
+  }
+
+  _losseLamp(id) {
+    const st = this._st(id);
+    const naam = st?.attributes?.friendly_name || id;
     const weg = !st || st.state === "unavailable" || st.state === "unknown";
     const aan = this._lampAan(id);
-    const modi = a.supported_color_modes || [];
-    const dimbaar = modi.some((m) => m !== "onoff");
-    const pct = aan && getal(a.brightness) !== null ? Math.max(1, Math.round((a.brightness / 255) * 100)) : null;
-    const leden = Array.isArray(a.entity_id) ? a.entity_id.length : 0;
-    const kleur = aan ? lampKleur(a) : "var(--wo-rand)";
+    const pct = this._helderheid(id);
     const status = weg ? "uit · niet bereikbaar" : aan ? (pct === null ? "aan" : `aan · <span id="pct-${esc(id)}">${pct}%</span>`) : "uit";
-    const bezig = this._bezig.has(id);
-    return `<div class="lamp ${aan ? "aan" : ""}" style="--lampkleur:${kleur}">
+    return `<div class="losse-lamp">
       <div class="lamp-kop">
-        <button class="lamp-knop" data-actie="lamp" data-waarde="${esc(id)}" ${weg || bezig ? "disabled" : ""} aria-label="${esc(naam)} ${aan ? "uit" : "aan"}zetten">
-          <svg class="peer" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/><path class="voet" d="M9 20h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1Z"/></svg>
-          <span class="lamp-tekst">
-            <span class="lamp-naam">${esc(naam)}</span>
-            <span class="sub">${status}${leden > 1 ? ` · ${leden} lampen` : ""}</span>
-          </span>
-        </button>
-        <button class="schakelaar ${aan ? "aan" : ""}" role="switch" aria-checked="${aan}" aria-label="${esc(naam)}" data-actie="lamp" data-waarde="${esc(id)}" ${weg || bezig ? "disabled" : ""}><span></span></button>
+        <div class="lamp-tekst groei"><span class="lamp-naam klein">${esc(naam)}</span><span class="sub">${status}</span></div>
+        <button class="schakelaar klein ${aan ? "aan" : ""}" role="switch" aria-checked="${aan}" aria-label="${esc(naam)}" data-actie="lamp" data-waarde="${esc(id)}" ${weg || this._bezig.has(id) ? "disabled" : ""}><span></span></button>
       </div>
-      ${aan && dimbaar ? `<input type="range" min="1" max="100" step="1" value="${pct ?? 100}" data-veld="helderheid" data-lamp="${esc(id)}" aria-label="Helderheid ${esc(naam)}" ${bezig ? "disabled" : ""}>` : ""}
+      ${!weg && this._dimbaar(id) ? this._dimmer([id], naam, pct) : ""}
     </div>`;
   }
 
@@ -1693,6 +1792,23 @@ const CSS = `
   .streepjes i:nth-child(3) { height: 14px; }
   .streepjes i.vol { opacity: 1; }
 
+  .verdiepingen { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+  .verdieping-naam { font-size: 17px; font-weight: 500; }
+  .groei { flex: 1; min-width: 0; padding: 4px; }
+  .kamer { border-top: 1px solid var(--wo-rand); margin-top: 12px; padding-top: 10px; }
+  .kamer.aan .lamp-naam { color: var(--primary-text-color); }
+  .scenes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 4px 2px; }
+  .scene {
+    font: inherit; font-size: 13px; padding: 6px 12px; min-height: 32px; border-radius: 16px; cursor: pointer;
+    background: none; color: var(--primary-text-color); border: 1px solid var(--wo-rand); -webkit-tap-highlight-color: transparent;
+  }
+  .scene:disabled { opacity: .5; }
+  .uitklap { font: inherit; font-size: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; }
+  .losse-lampen { margin: 8px 0 0 12px; padding-left: 10px; border-left: 2px solid var(--wo-rand); }
+  .losse-lamp + .losse-lamp { margin-top: 6px; }
+  .lamp-naam.klein { font-size: 14px; font-weight: 400; }
+  .schakelaar.klein { transform: scale(.85); transform-origin: right center; }
+  input[type="range"].uit { accent-color: var(--wo-rand); opacity: .8; }
   .lampen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .lamp { background: var(--wo-kaart); border: 1px solid var(--wo-rand); border-radius: var(--ha-card-border-radius, 12px); padding: 10px 12px 10px 10px; }
   .lamp.aan { border-color: color-mix(in srgb, var(--lampkleur) 55%, var(--wo-rand)); }
