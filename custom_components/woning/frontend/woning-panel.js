@@ -222,6 +222,12 @@ const vervang = (doel, html) => {
 
 const SCROLL_RUST_MS = 400;
 
+// Wat er al geladen is, voor de volgende keer dat het paneel opent: HA maakt
+// het paneel bij elk bezoek opnieuw aan. Zo staat alles er meteen en wordt
+// alleen ververst wat verouderd is.
+const GEHEUGEN = {};
+const BEWAARD = ["_data", "_energie", "_ventHistorie", "_voorspelling"];
+
 const foutTekst = (err) =>
   err?.message || err?.error?.message || (typeof err === "object" ? JSON.stringify(err) : String(err));
 const verbindingWeg = (err) => err === 3 || err?.code === 3 || err?.error?.code === 3;
@@ -327,6 +333,7 @@ class WoningPanel extends HTMLElement {
   }
 
   _bouw() {
+    for (const veld of BEWAARD) if (GEHEUGEN[veld] !== undefined) this[veld] = GEHEUGEN[veld];
     const root = this.shadowRoot;
     root.innerHTML = `<style>${CSS}</style>
       <div class="kop">
@@ -372,7 +379,12 @@ class WoningPanel extends HTMLElement {
     this._render();
   }
 
-  async _laad() {
+  _laad() {
+    this._laadt ??= this._laadNu().finally(() => (this._laadt = null));
+    return this._laadt;
+  }
+
+  async _laadNu() {
     if (!this._hass) return;
     if (this._hass.connected === false) {
       this._herladen = true;
@@ -380,11 +392,10 @@ class WoningPanel extends HTMLElement {
     }
     try {
       const data = await this._hass.callWS({ type: "woning/data" });
-      if (JSON.stringify(data) !== JSON.stringify(this._data)) {
-        const weerAnders = data.entiteiten?.weer !== this._data?.entiteiten?.weer;
-        this._data = data;
-        if (weerAnders) this._startVoorspelling();
-      }
+      const weerAnders = data.entiteiten?.weer !== this._data?.entiteiten?.weer;
+      if (JSON.stringify(data) !== JSON.stringify(this._data)) this._data = data;
+      // Ook opnieuw na terugkeer naar het paneel (de vorige stopte bij het verlaten).
+      if (weerAnders || !this._voorspellingStop) this._startVoorspelling();
       this._fout = null;
       this._herladen = false;
     } catch (err) {
@@ -395,7 +406,7 @@ class WoningPanel extends HTMLElement {
       this._fout = foutTekst(err);
     }
     this._achtergrondRender();
-    this._laadTab();
+    await this._laadTab();
   }
 
   // Wat het actieve tabblad uit geschiedenis en statistieken nodig heeft.
@@ -411,8 +422,8 @@ class WoningPanel extends HTMLElement {
       }
     }
     if (this._tab === "ventilatie" && oud(this._ventHistorie)) taken.push(this._laadVentHistorie());
-    if (!taken.length) return;
-    Promise.all(taken).then(() => this._achtergrondRender());
+    if (!taken.length) return Promise.resolve();
+    return Promise.all(taken).then(() => this._achtergrondRender());
   }
 
   async _ws(bericht) {
@@ -766,7 +777,12 @@ class WoningPanel extends HTMLElement {
 
   // -- render ---------------------------------------------------------------
 
+  _bewaar() {
+    for (const veld of BEWAARD) GEHEUGEN[veld] = this[veld];
+  }
+
   _render() {
+    this._bewaar();
     if (!this._main || !this._hass) return;
     const actief = this.shadowRoot.activeElement;
     if (actief && ["INPUT", "SELECT", "TEXTAREA"].includes(actief.tagName)) {
