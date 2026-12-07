@@ -2037,9 +2037,11 @@ const CSS = `
   .peer { width: 36px; height: 36px; flex: none; padding: 6px; border-radius: 50%; fill: var(--secondary-text-color); background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent); }
   .peer .voet { opacity: .6; }
   .lamp.aan .peer { fill: var(--lampkleur); background: color-mix(in srgb, var(--lampkleur) 22%, transparent); }
-  .lamp-tekst { display: grid; min-width: 0; }
+  /* Kolom expliciet begrensd: anders rekent Safari de kolom uit op de
+     volle breedte van de titel en schuift de tekst over de knoppen. */
+  .lamp-tekst { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .lamp-naam { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lamp-tekst .sub { margin: 0; }
+  .lamp-tekst .sub { margin: 0; overflow-wrap: anywhere; }
   .schakelaar {
     flex: none; width: 52px; height: 32px; border-radius: 16px; border: none; padding: 0;
     background: var(--wo-rand); position: relative; cursor: pointer; transition: background .2s;
@@ -2077,7 +2079,8 @@ const CSS = `
   .media-icoon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--secondary-text-color) 14%, transparent); color: var(--secondary-text-color); }
   .media-icoon.aan { background: color-mix(in srgb, var(--wo-groen) 18%, transparent); color: var(--wo-groen); }
   .hoes { flex: none; width: 56px; height: 56px; border-radius: 8px; background: center / cover no-repeat var(--wo-rand); }
-  .speler .lamp-tekst { flex: 1; }
+  .speler .lamp-tekst { flex: 1 1 0; }
+  @media (max-width: 400px) { .hoes { width: 44px; height: 44px; } }
   .media-titel { display: block; font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bediening { display: flex; justify-content: center; gap: 16px; margin-top: 10px; }
   .rond { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--wo-rand); background: none; color: var(--primary-text-color); cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
