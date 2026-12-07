@@ -233,6 +233,9 @@ const PIJLEN = (op, neer, links, rechts, ok) => ({
   rechts: [rechts, "mdi:chevron-right", "Rechts"],
   ok: [ok, "", "OK"],
 });
+// Integraties waarvan het mediaplaatje niet getoond wordt.
+const GEEN_HOES = new Set(["lghorizon"]);
+
 const AFSTAND_TOETSEN = {
   // Android TV Remote (Google TV Streamer).
   androidtv_remote: {
@@ -1569,7 +1572,10 @@ class WoningPanel extends HTMLElement {
           ${bronnen.map((b) => `<option ${b === a.source ? "selected" : ""}>${esc(b)}</option>`).join("")}
         </select></label>`
       : "";
-    const plaatje = (aan || viaCast) && media.entity_picture
+    // LG Horizon geeft het plaatje elke paar seconden een nieuw adres
+    // (&random=…), waardoor het steeds opnieuw geladen wordt: overslaan.
+    const zonderHoes = !viaCast && GEEN_HOES.has(this._hass.entities?.[id]?.platform);
+    const plaatje = (aan || viaCast) && media.entity_picture && !zonderHoes
       ? `<span class="hoes" style="background-image:url('${esc(media.entity_picture)}')"></span>`
       : `<span class="media-icoon ${aan || viaCast ? "aan" : ""}">${icoon(apparaatIcoon)}</span>`;
     const kanAan = f & MF.TURN_ON, kanUit = f & MF.TURN_OFF;
