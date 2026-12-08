@@ -43,9 +43,7 @@
           "wtw_hoog": "Ventilatierelais 'hoog' (switch)",
           "co2": "Luchtkwaliteit: CO2 (sensor)",
           "tvoc": "Luchtkwaliteit: TVOC (sensor)",
-          "lampen": "Lampen voor het tabblad Verlichting (in deze volgorde)",
-          "media": "Mediaspelers voor het tabblad Media (in deze volgorde)",
-          "media_cast": "Chromecast-spelers bij een speler hierboven (gekoppeld op naam): wat er speelt en afspeelknoppen"
+          "lampen": "Lampen voor het tabblad Verlichting (in deze volgorde)"
         }
       }
     }
@@ -91,9 +89,7 @@
           "wtw_hoog": "Ventilatierelais 'hoog' (switch)",
           "co2": "Luchtkwaliteit: CO2 (sensor)",
           "tvoc": "Luchtkwaliteit: TVOC (sensor)",
-          "lampen": "Lampen voor het tabblad Verlichting (in deze volgorde)",
-          "media": "Mediaspelers voor het tabblad Media (in deze volgorde)",
-          "media_cast": "Chromecast-spelers bij een speler hierboven (gekoppeld op naam): wat er speelt en afspeelknoppen"
+          "lampen": "Lampen voor het tabblad Verlichting (in deze volgorde)"
         }
       }
     }

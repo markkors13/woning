@@ -19,6 +19,10 @@ dashboard "Ventilatie".
   die te wijzigen, de luchtkwaliteit en de stand over de afgelopen 24 uur.
 - **Verlichting**: de lampen uit de verlichtingssectie van "Mijn woning", met
   aan/uit, helderheid en een knop om alles uit te zetten.
+- **Instellingen**: de afvalmelding (zie hieronder).
+
+De tv's, soundbars en streamers staan in een eigen paneel: de integratie
+**Media** (`Projecten/Media`), met een tabblad per kamer.
 
 ## Ventilatie
 
@@ -27,6 +31,30 @@ geen van beide is laag. Bij het wisselen zet het paneel eerst het andere relais
 uit, zodat ze nooit allebei aan staan. Dat is hetzelfde als de scènes
 `scene.wtw_low`, `scene.wtw_medium` en `scene.wtw_hard`.
 
+## Afvalmelding
+
+Een dag voor elke lediging uit de afvalkalender (Omrin) krijgen de gekozen
+telefoons een pushbericht, bijvoorbeeld "Morgen wordt GFT opgehaald." Zijn er
+op één dag meer soorten, dan staan ze in één bericht.
+
+In het tabblad **Instellingen** zet je de melding aan, kies je het tijdstip
+(standaard 19:00) en welke telefoons hem krijgen: alle telefoons met de
+Companion-app (`notify.mobile_app_…`). *Testmelding sturen* stuurt meteen een
+bericht met de eerstvolgende lediging. Wijzigen kan alleen een beheerder.
+
+De instellingen staan in `.storage/woning.afvalmelding`; de afvalkalender is
+die uit de opties van de integratie.
+
+## Testen
+
+```
+pip install -r requirements_test.txt
+pytest
+```
+
+De tests dekken de pure afvallogica (`afval.py`) en draaien zonder Home
+Assistant.
+
 ## Installeren
 
 Kopieer `custom_components/woning` naar `config/custom_components`, herstart
@@ -34,26 +62,6 @@ Home Assistant en voeg de integratie toe via Settings → Devices & services →
 Add integration → Woning. De entiteiten en lampen zijn vooraf ingevuld; in de
 opties van de integratie kun je ze wijzigen of leegmaken om een onderdeel te
 verbergen.
-
-## Media
-
-Het tabblad **Media** toont de mediaspelers uit het oude dashboard
-"Media-apparaten" (de tv's en soundbars): aan/uit, wat er speelt, afspelen,
-volume, dempen en bronkeuze, afhankelijk van wat het apparaat ondersteunt.
-Welke spelers er staan, kies je in de opties van de integratie.
-
-Elke speler staat in een kader met de naam van zijn ruimte (zoals ingesteld in
-Home Assistant); spelers in dezelfde ruimte staan daarin onder elkaar,
-verbonden met een lijn. De knop met de klok opent de geschiedenis van de afgelopen 24 uur of 7 dagen: een tijdlijn, het
-volume, en per keer aanzetten van wanneer tot wanneer, met bron, app en wat
-er speelde.
-
-Een soundbar die ook als Chromecast in Home Assistant staat, krijgt die erbij
-(optie *Chromecast-spelers*, gekoppeld op dezelfde naam): zodra er iets via
-Chromecast speelt, toont de kaart app, titel en hoes en bedienen de
-afspeelknoppen de Chromecast. Aan/uit, volume en bron blijven van de
-soundbar zelf. Een Chromecast zonder bijbehorende speler krijgt een eigen
-kaart.
 
 ## Startpagina
 

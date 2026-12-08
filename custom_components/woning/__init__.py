@@ -1,8 +1,9 @@
 """Woning: overzicht van het huis, ventilatie en verlichting in één paneel.
 
 Alleen een paneel: de integratie leest bestaande entiteiten. Het paneel
-schakelt zelf de ventilatierelais, de lampen en de mediaspelers via de
-gewone diensten.
+schakelt zelf de ventilatierelais en de lampen via de gewone diensten. De
+mediaspelers staan in een eigen integratie (Media). Op de achtergrond loopt
+alleen de afvalmelding (zie afvalmelding.py).
 """
 
 from __future__ import annotations
@@ -22,17 +23,15 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
+from .afval import TIJD_PATROON, AfvalInstellingen
+from .afvalmelding import AfvalMelding, telefoons
 from .const import (
     CONF_LAMPEN,
-    CONF_MEDIA,
-    CONF_MEDIA_CAST,
     DOMAIN,
     LIJST_VELDEN,
     PANEEL_COMPONENT,
     PANEEL_STATISCH,
     PANEEL_URL,
-    STANDAARD_MEDIA,
-    STANDAARD_MEDIA_CAST,
 )
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -43,6 +42,9 @@ PANEEL_BESTAND = "woning-panel.js"
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_command(hass, ws_data)
+    websocket_api.async_register_command(hass, ws_afval_lees)
+    websocket_api.async_register_command(hass, ws_afval_zet)
+    websocket_api.async_register_command(hass, ws_afval_test)
     # Een statisch pad kan maar één keer per HA-run geregistreerd worden.
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PANEEL_STATISCH, str(FRONTEND_MAP), cache_headers=False)]
@@ -54,9 +56,6 @@ def paneel_data(entry: ConfigEntry) -> dict[str, Any]:
     return {
         "entiteiten": {rol: waarde for rol, waarde in entry.data.items() if rol not in LIJST_VELDEN},
         "lampen": list(entry.data.get(CONF_LAMPEN, [])),
-        # Nog nooit ingesteld (bestaande installatie): het oude mediadashboard.
-        "media": list(entry.data.get(CONF_MEDIA, STANDAARD_MEDIA)),
-        "media_cast": list(entry.data.get(CONF_MEDIA_CAST, STANDAARD_MEDIA_CAST)),
     }
 
 
@@ -72,7 +71,71 @@ def ws_data(
     connection.send_result(msg["id"], paneel_data(entries[0]))
 
 
+def _melding(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg_id: int) -> AfvalMelding | None:
+    melding = hass.data.get(DOMAIN)
+    if melding is None:
+        connection.send_error(msg_id, "niet_geladen", "De Woning-integratie is niet geladen")
+    return melding
+
+
+def _afval_data(hass: HomeAssistant, melding: AfvalMelding) -> dict[str, Any]:
+    return {
+        "instellingen": melding.instellingen.als_dict(),
+        "telefoons": telefoons(hass),
+        "kalender": melding.kalender,
+    }
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/afval/lees"})
+@callback
+def ws_afval_lees(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    if melding := _melding(hass, connection, msg["id"]):
+        connection.send_result(msg["id"], _afval_data(hass, melding))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/afval/zet",
+        vol.Required("aan"): bool,
+        vol.Required("tijd"): vol.Match(TIJD_PATROON),
+        vol.Required("apparaten"): [str],
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_afval_zet(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    if not (melding := _melding(hass, connection, msg["id"])):
+        return
+    await melding.zet(AfvalInstellingen.uit_dict(msg))
+    connection.send_result(msg["id"], _afval_data(hass, melding))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/afval/test", vol.Required("apparaten"): [str]}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_afval_test(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    if not (melding := _melding(hass, connection, msg["id"])):
+        return
+    try:
+        tekst = await melding.test(msg["apparaten"])
+    except Exception as err:  # noqa: BLE001 - de fout hoort in het paneel
+        connection.send_error(msg["id"], "versturen_mislukt", str(err))
+        return
+    connection.send_result(msg["id"], {"tekst": tekst})
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    melding = AfvalMelding(hass, entry.data.get("afval"))
+    await melding.start()
+    hass.data[DOMAIN] = melding
     versie = (await async_get_integration(hass, DOMAIN)).version
     # Hash van het bestand in de URL: na elke wijziging laden browser en
     # Companion-app het nieuwe paneel, ook zonder ander versienummer.
@@ -96,4 +159,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     frontend.async_remove_panel(hass, PANEEL_URL, warn_if_unknown=False)
+    if melding := hass.data.pop(DOMAIN, None):
+        melding.stop()
     return True

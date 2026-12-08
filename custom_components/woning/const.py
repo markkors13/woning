@@ -6,12 +6,10 @@ DOMAIN = "woning"
 
 # Lampen voor het tabblad Verlichting (lijst, in deze volgorde getoond).
 CONF_LAMPEN = "lampen"
-# Mediaspelers voor het tabblad Media (lijst, in deze volgorde getoond).
-CONF_MEDIA = "media"
-# Chromecast-spelers die bij een speler hierboven horen (zelfde naam): wat er
-# speelt en de afspeelknoppen komen daarvandaan.
-CONF_MEDIA_CAST = "media_cast"
-LIJST_VELDEN = (CONF_LAMPEN, CONF_MEDIA, CONF_MEDIA_CAST)
+# Velden van het verhuisde tabblad Media (nu de integratie Media): kunnen nog
+# in een bestaande entry staan, maar zijn geen entiteit van het paneel.
+OUDE_VELDEN = ("media", "media_cast")
+LIJST_VELDEN = (CONF_LAMPEN, *OUDE_VELDEN)
 
 # (rol, domeinen, verplicht). Volgorde = volgorde in het formulier.
 ENTITEIT_VELDEN: list[tuple[str, list[str], bool]] = [
@@ -104,17 +102,6 @@ STANDAARD_LAMPEN = [
     "light.buiten",
     "light.achterdeur",
 ]
-
-# Het dashboard "Media-apparaten".
-STANDAARD_MEDIA = [
-    "media_player.sony_kd_55ag8",
-    "media_player.soundbar_woonkamer_2",
-    "media_player.lg_webos_tv_nano816na",
-    "media_player.soundbar_keuken",
-]
-
-# Chromecast van de Q-Series Soundbar in de woonkamer.
-STANDAARD_MEDIA_CAST = ["media_player.q_series_soundbar_2"]
 
 # Paneel.
 PANEEL_URL = "woning"

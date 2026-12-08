@@ -17,17 +17,13 @@ from homeassistant.helpers import entity_registry as er, selector
 
 from .const import (
     CONF_LAMPEN,
-    CONF_MEDIA,
-    CONF_MEDIA_CAST,
     DOMAIN,
     ENTITEIT_VELDEN,
     STANDAARD_ENTITEITEN,
     STANDAARD_LAMPEN,
-    STANDAARD_MEDIA,
-    STANDAARD_MEDIA_CAST,
 )
 
-ROLLEN = {rol for rol, _, _ in ENTITEIT_VELDEN} | {CONF_LAMPEN, CONF_MEDIA, CONF_MEDIA_CAST}
+ROLLEN = {rol for rol, _, _ in ENTITEIT_VELDEN} | {CONF_LAMPEN}
 
 
 def _bestaat(hass: HomeAssistant, entity_id: str) -> bool:
@@ -48,12 +44,6 @@ def _schema() -> vol.Schema:
         )
     velden[vol.Optional(CONF_LAMPEN)] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="light", multiple=True)
-    )
-    velden[vol.Optional(CONF_MEDIA)] = selector.EntitySelector(
-        selector.EntitySelectorConfig(domain="media_player", multiple=True)
-    )
-    velden[vol.Optional(CONF_MEDIA_CAST)] = selector.EntitySelector(
-        selector.EntitySelectorConfig(domain="media_player", multiple=True)
     )
     return vol.Schema(velden)
 
@@ -78,21 +68,12 @@ def _standaard(hass: HomeAssistant) -> dict[str, Any]:
     lampen = [entity_id for entity_id in STANDAARD_LAMPEN if _bestaat(hass, entity_id)]
     if lampen:
         standaard[CONF_LAMPEN] = lampen
-    standaard[CONF_MEDIA] = [entity_id for entity_id in STANDAARD_MEDIA if _bestaat(hass, entity_id)]
-    standaard[CONF_MEDIA_CAST] = _cast_standaard(hass)
     return standaard
 
 
-def _cast_standaard(hass: HomeAssistant) -> list[str]:
-    return [entity_id for entity_id in STANDAARD_MEDIA_CAST if _bestaat(hass, entity_id)]
-
-
 def _schoon(invoer: dict[str, Any]) -> dict[str, Any]:
-    schoon = {rol: waarde for rol, waarde in invoer.items() if rol in ROLLEN and waarde}
-    # Een lege medialijst bewaren: anders komen de standaardspelers terug.
-    schoon[CONF_MEDIA] = list(invoer.get(CONF_MEDIA) or [])
-    schoon[CONF_MEDIA_CAST] = list(invoer.get(CONF_MEDIA_CAST) or [])
-    return schoon
+    # Alleen bekende rollen: oude velden (media) verdwijnen bij het opslaan.
+    return {rol: waarde for rol, waarde in invoer.items() if rol in ROLLEN and waarde}
 
 
 class WoningConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -121,7 +102,7 @@ class WoningConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class WoningOptionsFlow(OptionsFlowWithReload):
-    """De gekoppelde entiteiten, lampen en mediaspelers."""
+    """De gekoppelde entiteiten en lampen."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         fouten: dict[str, str] = {}
@@ -135,13 +116,7 @@ class WoningOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                _schema(),
-                user_input
-                or {
-                    CONF_MEDIA: [e for e in STANDAARD_MEDIA if _bestaat(self.hass, e)],
-                    CONF_MEDIA_CAST: _cast_standaard(self.hass),
-                    **self.config_entry.data,
-                },
+                _schema(), user_input or dict(self.config_entry.data)
             ),
             errors=fouten,
         )
