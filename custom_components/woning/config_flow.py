@@ -13,17 +13,19 @@ from homeassistant.config_entries import (
     OptionsFlowWithReload,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er, selector
+from homeassistant.helpers import device_registry as dr, entity_registry as er, selector
 
 from .const import (
+    CONF_APPARATEN,
     CONF_LAMPEN,
     DOMAIN,
     ENTITEIT_VELDEN,
+    STANDAARD_APPARATEN,
     STANDAARD_ENTITEITEN,
     STANDAARD_LAMPEN,
 )
 
-ROLLEN = {rol for rol, _, _ in ENTITEIT_VELDEN} | {CONF_LAMPEN}
+ROLLEN = {rol for rol, _, _ in ENTITEIT_VELDEN} | {CONF_LAMPEN, CONF_APPARATEN}
 
 
 def _bestaat(hass: HomeAssistant, entity_id: str) -> bool:
@@ -45,13 +47,16 @@ def _schema() -> vol.Schema:
     velden[vol.Optional(CONF_LAMPEN)] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="light", multiple=True)
     )
+    velden[vol.Optional(CONF_APPARATEN)] = selector.DeviceSelector(
+        selector.DeviceSelectorConfig(multiple=True)
+    )
     return vol.Schema(velden)
 
 
 def _controleer(hass: HomeAssistant, invoer: dict[str, Any]) -> dict[str, str]:
     fouten = {}
     for rol, waarde in invoer.items():
-        if rol not in ROLLEN or not waarde:
+        if rol not in ROLLEN or rol == CONF_APPARATEN or not waarde:
             continue
         waarden = waarde if isinstance(waarde, list) else [waarde]
         if not all(_bestaat(hass, entity_id) for entity_id in waarden):
@@ -68,12 +73,19 @@ def _standaard(hass: HomeAssistant) -> dict[str, Any]:
     lampen = [entity_id for entity_id in STANDAARD_LAMPEN if _bestaat(hass, entity_id)]
     if lampen:
         standaard[CONF_LAMPEN] = lampen
+    apparaten = dr.async_get(hass)
+    gevonden = [d for d in STANDAARD_APPARATEN if apparaten.async_get(d) is not None]
+    if gevonden:
+        standaard[CONF_APPARATEN] = gevonden
     return standaard
 
 
 def _schoon(invoer: dict[str, Any]) -> dict[str, Any]:
     # Alleen bekende rollen: oude velden (media) verdwijnen bij het opslaan.
-    return {rol: waarde for rol, waarde in invoer.items() if rol in ROLLEN and waarde}
+    # Apparaten ook leeg bewaren: zonder sleutel gelden de standaardapparaten.
+    schoon = {rol: waarde for rol, waarde in invoer.items() if rol in ROLLEN and waarde}
+    schoon[CONF_APPARATEN] = list(invoer.get(CONF_APPARATEN) or [])
+    return schoon
 
 
 class WoningConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -116,7 +128,14 @@ class WoningOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                _schema(), user_input or dict(self.config_entry.data)
+                _schema(), user_input or self._huidig()
             ),
             errors=fouten,
         )
+
+    def _huidig(self) -> dict[str, Any]:
+        """Een entry van voor de apparaten krijgt die als voorstel."""
+        huidig = dict(self.config_entry.data)
+        if CONF_APPARATEN not in huidig:
+            huidig[CONF_APPARATEN] = _standaard(self.hass).get(CONF_APPARATEN, [])
+        return huidig

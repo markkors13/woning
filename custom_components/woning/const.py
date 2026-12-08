@@ -6,10 +6,12 @@ DOMAIN = "woning"
 
 # Lampen voor het tabblad Verlichting (lijst, in deze volgorde getoond).
 CONF_LAMPEN = "lampen"
+# Huishoudelijke apparaten (apparaat-id's) voor de tegel Apparaten in Overzicht.
+CONF_APPARATEN = "apparaten"
 # Velden van het verhuisde tabblad Media (nu de integratie Media): kunnen nog
 # in een bestaande entry staan, maar zijn geen entiteit van het paneel.
 OUDE_VELDEN = ("media", "media_cast")
-LIJST_VELDEN = (CONF_LAMPEN, *OUDE_VELDEN)
+LIJST_VELDEN = (CONF_LAMPEN, CONF_APPARATEN, *OUDE_VELDEN)
 
 # (rol, domeinen, verplicht). Volgorde = volgorde in het formulier.
 ENTITEIT_VELDEN: list[tuple[str, list[str], bool]] = [
@@ -101,6 +103,13 @@ STANDAARD_LAMPEN = [
     "light.zolder_overloop",
     "light.buiten",
     "light.achterdeur",
+]
+
+# Vaatwasser (Siemens), wasmachine (Bosch), droger (LG); gecontroleerd op 2026-12-08.
+STANDAARD_APPARATEN = [
+    "220ed31406e304f11d85067194cabdec",
+    "bceec2ad0af198b6b4ce3c8b17d5d594",
+    "2c40afcc7397e41c9141ca3580f266cf",
 ]
 
 # Paneel.

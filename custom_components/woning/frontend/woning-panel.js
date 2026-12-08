@@ -25,6 +25,9 @@ const TABS = [
 // Material Design Icons (Templarian/MaterialDesign, Apache 2.0) als inline
 // SVG: <ha-icon> is in een eigen paneel niet altijd geladen en blijft dan leeg.
 const MDI = {
+  "dishwasher": "M7,2H17A2,2 0 0,1 19,4V20A2,2 0 0,1 17,22H7A2,2 0 0,1 5,20V4A2,2 0 0,1 7,2M7,4V7H17V4H7M8,5H10V6H8V5M7,9V20H17V9H7M9,11H15V12.5H9V11M9,14H15V15.5H9V14M9,17H15V18.5H9V17Z",
+  "tumble-dryer": "M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M7,4A1,1 0 0,0 6,5A1,1 0 0,0 7,6A1,1 0 0,0 8,5A1,1 0 0,0 7,4M10,4A1,1 0 0,0 9,5A1,1 0 0,0 10,6A1,1 0 0,0 11,5A1,1 0 0,0 10,4M12,8A6,6 0 0,0 6,14A6,6 0 0,0 12,20A6,6 0 0,0 18,14A6,6 0 0,0 12,8M12,10A4,4 0 0,1 16,14A4,4 0 0,1 12,18A4,4 0 0,1 8,14A4,4 0 0,1 12,10Z",
+  "washing-machine": "M14.83,11.17C16.39,12.73 16.39,15.27 14.83,16.83C13.27,18.39 10.73,18.39 9.17,16.83L14.83,11.17M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M7,4A1,1 0 0,0 6,5A1,1 0 0,0 7,6A1,1 0 0,0 8,5A1,1 0 0,0 7,4M10,4A1,1 0 0,0 9,5A1,1 0 0,0 10,6A1,1 0 0,0 11,5A1,1 0 0,0 10,4M12,8A6,6 0 0,0 6,14A6,6 0 0,0 12,20A6,6 0 0,0 18,14A6,6 0 0,0 12,8Z",
   "alert-circle-outline": "M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z",
   "weather-cloudy": "M6,19A5,5 0 0,1 1,14A5,5 0 0,1 6,9C7,6.65 9.3,5 12,5C15.43,5 18.24,7.66 18.5,11.03L19,11A4,4 0 0,1 23,15A4,4 0 0,1 19,19H6M19,13H17V12A5,5 0 0,0 12,7C9.5,7 7.45,8.82 7.06,11.19C6.73,11.07 6.37,11 6,11A3,3 0 0,0 3,14A3,3 0 0,0 6,17H19A2,2 0 0,0 21,15A2,2 0 0,0 19,13Z",
   "weather-fog": "M3,15H13A1,1 0 0,1 14,16A1,1 0 0,1 13,17H3A1,1 0 0,1 2,16A1,1 0 0,1 3,15M16,15H21A1,1 0 0,1 22,16A1,1 0 0,1 21,17H16A1,1 0 0,1 15,16A1,1 0 0,1 16,15M1,12A5,5 0 0,1 6,7C7,4.65 9.3,3 12,3C15.43,3 18.24,5.66 18.5,9.03L19,9C21.19,9 22.97,10.76 23,13H21A2,2 0 0,0 19,11H17V10A5,5 0 0,0 12,5C9.5,5 7.45,6.82 7.06,9.19C6.73,9.07 6.37,9 6,9A3,3 0 0,0 3,12C3,12.35 3.06,12.69 3.17,13H1.1L1,12M3,19H5A1,1 0 0,1 6,20A1,1 0 0,1 5,21H3A1,1 0 0,1 2,20A1,1 0 0,1 3,19M8,19H21A1,1 0 0,1 22,20A1,1 0 0,1 21,21H8A1,1 0 0,1 7,20A1,1 0 0,1 8,19Z",
@@ -184,6 +187,72 @@ const middernacht = (t = Date.now()) => {
 };
 
 // Lampkleur: rgb uit de lamp, anders een benadering van de kleurtemperatuur.
+// -- Apparaten (vaatwasser, wasmachine, droger) -----------------------------
+// De integratie zegt per apparaat welke entiteit welke rol heeft (zie
+// apparaten.py); hier wordt dat één toestand voor de tegel.
+
+const APPARAAT_SOORT = {
+  vaatwasser: ["Vaatwasser", "dishwasher"],
+  wasmachine: ["Wasmachine", "washing-machine"],
+  droger: ["Droger", "tumble-dryer"],
+  apparaat: ["Apparaat", "washing-machine"],
+};
+
+// Home Connect: laatste deel van "BSH.Common.EnumType.OperationState.Run".
+const HC_STAAT = {
+  Inactive: "uit", Ready: "gereed", DelayedStart: "uitgesteld", Run: "bezig", Pause: "pauze",
+  ActionRequired: "actie", Finished: "klaar", Error: "storing", Aborting: "bezig",
+};
+// LG ThinQ: run_state.
+const THINQ_STAAT = {
+  "-": "uit", "power off": "uit", standby: "gereed", initial: "bezig", detecting: "bezig", running: "bezig",
+  drying: "bezig", cooling: "bezig", steam: "bezig", "steam softening": "bezig", "refresh": "bezig",
+  pause: "pauze", paused: "pauze", reservation: "uitgesteld", reserved: "uitgesteld",
+  end: "klaar", complete: "klaar", "wrinkle care": "klaar", "anti-crease": "klaar", error: "storing",
+};
+const STAAT_TEKST = {
+  uit: "Uit", gereed: "Gereed", uitgesteld: "Uitgestelde start", bezig: "Bezig", pauze: "Gepauzeerd",
+  actie: "Actie nodig", klaar: "Klaar", storing: "Storing", offline: "Niet verbonden",
+};
+const PROGRAMMA = {
+  // vaatwasser
+  Eco50: "Eco 50°", Auto1: "Auto 35–45°", Auto2: "Auto 45–65°", Auto3: "Auto 65–75°", Intensiv70: "Intensief 70°",
+  Intensiv45: "Intensief 45°", Quick45: "Snel 45°", Quick65: "Snel 65°", Glas40: "Glas 40°", GlassCare: "Glas",
+  NightWash: "Stil", Kurz60: "Kort 60°", PreRinse: "Voorspoelen", MachineCare: "Machinereiniging", AutoHalfLoad: "Auto halve lading",
+  // wasmachine (Home Connect) en droger (ThinQ)
+  Cotton: "Katoen", CottonEco4060: "Eco 40-60", EasyCare: "Synthetisch", Mix: "Mix", DelicatesSilk: "Fijne was / zijde",
+  Wool: "Wol", Sensitive: "Sensitive", ShirtsBlouses: "Overhemden", SportFitness: "Sport", Towels: "Handdoeken",
+  Super1530: "Snel 15'/30'", Duvet: "Dekbed", DownDuvet: "Dekbed", Rinse: "Spoelen", SpinDrain: "Centrifugeren",
+  Drain: "Pompen", Outdoor: "Outdoor", Jeans: "Jeans", DarkWash: "Donkere was", Hygiene: "Hygiëne",
+  "Mixed Fabric": "Gemengd", "Easy Care": "Synthetisch", Sportswear: "Sport", "Speed 30": "Snel 30",
+  Delicates: "Fijne was", "Rack Dry": "Rekdrogen", "Warm Air": "Warme lucht", "Eco (Cotton+)": "Eco katoen+",
+  "Allergy Care": "Allergie", "Condenser Care": "Condensor reinigen", "Steam Refresh": "Stoomopfrissen",
+};
+const FASE = {
+  // Home Connect (wasmachine) en ThinQ (droger)
+  Washing: "Wassen", Rinsing: "Spoelen", Spinning: "Centrifugeren", Soaking: "Weken", Heating: "Verwarmen",
+  Drying: "Drogen", Cooling: "Afkoelen", "Wrinkle Care": "Kreukbescherming", Detecting: "Detecteren", Steam: "Stoom",
+};
+const DROOGNIVEAU = {
+  Iron: "Strijkdroog", Cupboard: "Kastdroog", Extra: "Extra droog", Damp: "Licht vochtig", Less: "Licht", More: "Extra",
+  Normal: "Normaal", "Very Dry": "Extra droog",
+};
+
+const laatsteDeel = (tekst) => String(tekst || "").split(".").pop();
+const woorden = (tekst) => String(tekst).replace(/([a-z])([A-Z0-9])/g, "$1 $2");
+const vertaal = (lijst, tekst) => lijst[tekst] ?? lijst[woorden(tekst)] ?? woorden(tekst);
+// "1:30" of "0:12:05" -> ms
+const tijdsduur = (tekst) => {
+  const delen = String(tekst || "").split(":").map(Number);
+  if (delen.length < 2 || delen.some((d) => !Number.isFinite(d))) return null;
+  const [u, m, s = 0] = delen.length === 3 ? delen : [...delen, 0];
+  return ((u * 60 + m) * 60 + s) * 1000;
+};
+const duur = (msDuur) => {
+  const min = Math.max(0, Math.round(msDuur / 60_000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} u${min % 60 ? ` ${min % 60} min` : ""}`;
+};
+
 const lampKleur = (a) => {
   if (Array.isArray(a?.rgb_color) && a.color_mode !== "color_temp") return `rgb(${a.rgb_color.join(",")})`;
   const k = getal(a?.color_temp_kelvin);
@@ -459,7 +528,8 @@ class WoningPanel extends HTMLElement {
         const lijst = this._st(id)?.attributes?.entity_id;
         return Array.isArray(lijst) ? lijst : [];
       });
-      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...INDELING.flatMap((v) => v.kamers), ...leden];
+      const apparaten = (this._data?.apparaten || []).flatMap((a) => [...Object.values(a.rollen || {}), ...Object.keys(a.opties || {})]);
+      this._ids = [...Object.values(this._data?.entiteiten || {}), ...(this._data?.lampen || []), ...INDELING.flatMap((v) => v.kamers), ...leden, ...apparaten];
       this._idsVoor = this._data;
     }
     return this._ids.map((id) => states[id]?.last_updated || "").join("|");
@@ -747,7 +817,7 @@ class WoningPanel extends HTMLElement {
   // -- Overzicht ------------------------------------------------------------
 
   _overzicht() {
-    return [this._nuKaart(), this._energieKaart(), `<section class="raster twee">${this._zonKaart()}${this._wpKaart()}</section>`, this._laadKaart()].join("");
+    return [this._nuKaart(), this._energieKaart(), `<section class="raster twee">${this._zonKaart()}${this._wpKaart()}</section>`, this._laadKaart(), this._apparatenKaart()].join("");
   }
 
   // -- Startpagina ----------------------------------------------------------
@@ -980,6 +1050,148 @@ class WoningPanel extends HTMLElement {
       ${soc === null ? "" : `<div class="balk-bak"><span style="width:${Math.max(0, Math.min(100, soc))}%;background:${laadt ? "var(--wo-groen)" : "var(--wo-auto)"}"></span></div>`}
       ${sessie ? `<p class="sub">Laatste sessie: ${sessie}</p>` : ""}
     </section>`;
+  }
+
+  // -- Apparaten ------------------------------------------------------------
+
+  // Toestand van één apparaat, los van het merk.
+  _apparaat(a) {
+    const r = a.rollen || {};
+    const [soortNaam, icoonNaam] = APPARAAT_SOORT[a.soort] || APPARAAT_SOORT.apparaat;
+    const uit = { naam: a.naam || soortNaam, icoon: icoonNaam, staat: "offline", extra: [] };
+    const nu = Date.now();
+    const lc = (id) => ms(this._st(id)?.last_changed);
+    if (a.bron === "home_connect") {
+      const status = this._waarde(r.status);
+      if (status === null || this._waarde(r.verbonden) === "off") return uit;
+      uit.staat = HC_STAAT[laatsteDeel(status)] || "gereed";
+      if (uit.staat === "gereed" && laatsteDeel(this._waarde(r.aan)) !== "On" && r.aan) uit.staat = "uit";
+      const programma = this._waarde(r.programma) ?? (["bezig", "pauze", "uitgesteld"].includes(uit.staat) ? this._waarde(r.gekozen) : null);
+      if (programma) uit.programma = vertaal(PROGRAMMA, laatsteDeel(programma));
+      const eind = Date.parse(this._waarde(r.eind));
+      if (Number.isFinite(eind) && eind > nu - 60_000) uit.eind = eind;
+      uit.geschat = this._waarde(r.geschat) === "on";
+      uit.voortgang = getal(this._waarde(r.voortgang));
+      const totaal = tijdsduur(this._waarde(r.totaal));
+      if (uit.staat === "uitgesteld") {
+        const uitstel = tijdsduur(this._waarde(r.uitstel));
+        if (uitstel) uit.startOm = lc(r.status) + uitstel;
+      } else if (["bezig", "pauze"].includes(uit.staat)) {
+        // Starttijd: uit de totale duur, anders geschat uit de voortgang, anders
+        // sinds wanneer het programma actief is (na een herstart te laat).
+        if (uit.eind && totaal) uit.start = uit.eind - totaal;
+        else if (uit.eind && uit.voortgang >= 3 && uit.voortgang < 100) {
+          uit.start = nu - ((uit.eind - nu) * uit.voortgang) / (100 - uit.voortgang);
+          uit.startGeschat = true;
+        } else uit.start = lc(r.programma) || lc(r.status);
+      } else if (uit.staat === "klaar") uit.klaarOm = lc(r.status);
+      if (r.deur) uit.deurOpen = this._waarde(r.deur) === "on";
+      if (["bezig", "pauze", "uitgesteld"].includes(uit.staat)) {
+        const temp = this._waarde(r.temperatuur);
+        if (temp) {
+          const t = laatsteDeel(temp);
+          uit.extra.push(/^GC\d+$/.test(t) ? `${t.slice(2)}°` : /cold/i.test(t) ? "koud" : woorden(t));
+        }
+        const toeren = laatsteDeel(this._waarde(r.centrifuge));
+        if (toeren) uit.extra.push(/^RPM\d+$/.test(toeren) ? `${toeren.slice(3)} tpm` : /off/i.test(toeren) ? "niet centrifugeren" : woorden(toeren));
+        const fase = laatsteDeel(this._waarde(r.fase));
+        if (fase) uit.fase = vertaal(FASE, fase);
+        const energie = getal(this._waarde(r.energie));
+        const water = getal(this._waarde(r.water));
+        if (energie !== null) uit.extra.push(`energie ${fmt(energie)}%`);
+        if (water !== null) uit.extra.push(`water ${fmt(water)}%`);
+        for (const [id, naam] of Object.entries(a.opties || {})) if (this._waarde(id) === "on") uit.extra.push(naam);
+      }
+      return uit;
+    }
+    if (a.bron === "thinq") {
+      const hoofd = this._st(r.hoofd);
+      if (!hoofd || hoofd.state === "unavailable") return uit;
+      const attr = hoofd.attributes || {};
+      const run = String(this._waarde(r.status) ?? attr.run_state ?? "-");
+      uit.staat = hoofd.state === "off" ? "uit" : THINQ_STAAT[run.toLowerCase()] || "bezig";
+      if (this._waarde(r.klaar) === "on" && uit.staat !== "bezig") uit.staat = "klaar";
+      if (this._waarde(r.storing) === "on") {
+        uit.staat = "storing";
+        const melding = this._waarde(r.foutmelding) ?? attr.error_message;
+        if (melding && melding !== "-") uit.fout = melding;
+      }
+      const programma = this._waarde(r.programma) ?? attr.current_course;
+      if (programma && programma !== "-" && uit.staat !== "uit") uit.programma = vertaal(PROGRAMMA, programma);
+      const rest = tijdsduur(this._waarde(r.resterend) ?? attr.remain_time);
+      const totaal = tijdsduur(this._waarde(r.totaal) ?? attr.initial_time);
+      if (["bezig", "pauze"].includes(uit.staat)) {
+        if (rest) uit.eind = nu + rest;
+        if (rest !== null && totaal) uit.voortgang = Math.max(0, Math.min(100, (1 - rest / totaal) * 100));
+        const start = Date.parse(attr.start_time);
+        uit.start = Number.isFinite(start) ? start : totaal && rest !== null ? nu - (totaal - rest) : lc(r.status);
+        const fase = this._waarde(r.fase) ?? attr.process_state;
+        if (fase && fase !== "-") uit.fase = vertaal(FASE, fase);
+        if (/wrinkle|crease/i.test(run)) uit.fase = "Kreukbescherming";
+      } else if (uit.staat === "uitgesteld") {
+        const uitstel = tijdsduur(attr.reserve_time);
+        if (uitstel) uit.startOm = nu + uitstel;
+      } else if (uit.staat === "klaar") {
+        const eind = Date.parse(attr.end_time);
+        uit.klaarOm = Number.isFinite(eind) ? eind : lc(r.klaar) || lc(r.status);
+        if (/wrinkle|crease/i.test(run)) uit.fase = "Kreukbescherming";
+      }
+      const niveau = this._waarde(r.droogniveau) ?? attr.dry_level;
+      if (niveau && !/not selected|^-$/i.test(niveau) && ["bezig", "pauze", "uitgesteld"].includes(uit.staat)) uit.extra.push(vertaal(DROOGNIVEAU, niveau));
+      return uit;
+    }
+    return uit;
+  }
+
+  _apparatenKaart() {
+    const apparaten = this._data?.apparaten || [];
+    if (!apparaten.length) return "";
+    const rijen = apparaten.map((a) => this._apparaatRij(this._apparaat(a))).join("");
+    return `<section class="kaart">
+      <h2>Apparaten</h2>
+      <div class="apparaten">${rijen}</div>
+    </section>`;
+  }
+
+  _apparaatRij(t) {
+    const nu = Date.now();
+    const loopt = ["bezig", "pauze"].includes(t.staat);
+    const kleur = { bezig: "goed", pauze: "let-op", uitgesteld: "let-op", actie: "let-op", klaar: "goed", storing: "waarschuwing" }[t.staat] || "";
+    const uitruimen = t.staat === "klaar" && t.deurOpen !== true;
+    const chips = [
+      `<span class="chip ${kleur}">${esc(t.fase && loopt && t.staat === "bezig" ? t.fase : STAAT_TEKST[t.staat])}</span>`,
+      uitruimen ? '<span class="chip let-op">uitruimen</span>' : "",
+      t.deurOpen && t.staat !== "klaar" && t.staat !== "uit" ? '<span class="chip">deur open</span>' : "",
+    ].join("");
+    const regels = [];
+    if (loopt) {
+      const tijden = [
+        t.eind ? `klaar om ${this._tijd(t.eind)}` : "",
+        t.start ? `gestart ${t.startGeschat ? "± " : ""}${this._tijd(t.start)}` : "",
+      ].filter(Boolean).join(" · ");
+      regels.push(`<div class="app-tijd">
+        <span class="middel">${t.eind ? `nog ${t.geschat ? "± " : ""}${duur(t.eind - nu)}` : "–"}</span>
+        ${tijden ? `<span class="sub">${tijden}</span>` : ""}
+      </div>`);
+      if (t.voortgang !== null && t.voortgang !== undefined) {
+        regels.push(`<div class="balk-bak"><span style="width:${Math.max(0, Math.min(100, t.voortgang))}%;background:${t.staat === "pauze" ? "var(--wo-warm)" : "var(--wo-groen)"}"></span></div>`);
+      }
+    } else if (t.staat === "uitgesteld") {
+      regels.push(`<div class="sub">${t.startOm ? `start om ${this._tijd(t.startOm)}` : "wacht op start"}${t.eind ? ` · klaar om ${this._tijd(t.eind)}` : ""}</div>`);
+    } else if (t.staat === "klaar" && t.klaarOm) {
+      const dag = middernacht(t.klaarOm) === middernacht() ? this._tijd(t.klaarOm) : this._tijd(t.klaarOm, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      regels.push(`<div class="sub">klaar sinds ${dag}${t.fase ? ` · ${esc(t.fase.toLowerCase())}` : ""}</div>`);
+    }
+    if (t.fout) regels.push(`<div class="sub fout">${esc(t.fout)}</div>`);
+    if (t.extra.length && t.staat !== "uit") regels.push(`<div class="sub">${t.extra.map(esc).join(" · ")}</div>`);
+    return `<div class="apparaat ${t.staat}">
+      <div class="app-kop">
+        <span class="app-icoon">${icoon(t.icoon)}</span>
+        <div class="app-naam"><div class="lamp-naam">${esc(t.naam)}</div>${t.programma ? `<div class="sub">${esc(t.programma)}</div>` : ""}</div>
+        <div class="app-chips">${chips}</div>
+      </div>
+      ${regels.length ? `<div class="app-details">${regels.join("")}</div>` : ""}
+    </div>`;
   }
 
   // -- Ventilatie -----------------------------------------------------------
@@ -1517,6 +1729,21 @@ const CSS = `
   .vs-temp { font-size: 14px; font-weight: 500; }
   .vs-temp span { font-weight: 400; color: var(--secondary-text-color); }
   .afval { margin-top: 10px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+
+  .apparaat + .apparaat { border-top: 1px solid var(--wo-rand); margin-top: 10px; padding-top: 10px; }
+  .app-kop { display: flex; align-items: center; gap: 10px; }
+  .app-icoon { flex: none; width: 36px; height: 36px; padding: 6px; border-radius: 50%; color: var(--secondary-text-color); background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent); }
+  .app-icoon .mdi { width: 24px; height: 24px; }
+  .apparaat.bezig .app-icoon, .apparaat.klaar .app-icoon { color: var(--wo-groen); background: color-mix(in srgb, var(--wo-groen) 18%, transparent); }
+  .apparaat.pauze .app-icoon, .apparaat.uitgesteld .app-icoon, .apparaat.actie .app-icoon { color: var(--wo-warm); background: color-mix(in srgb, var(--wo-warm) 20%, transparent); }
+  .apparaat.storing .app-icoon { color: var(--error-color, #db4437); background: color-mix(in srgb, var(--error-color, #db4437) 18%, transparent); }
+  .apparaat.offline { opacity: .6; }
+  .app-naam { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .app-naam .sub { margin: 0; }
+  .app-chips { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .app-details { margin-left: 46px; }
+  .app-tijd { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-top: 6px; }
+  .app-tijd .sub { margin: 0; }
 
   .energie-kop { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 12px; }
   .energie-bron { text-align: right; }

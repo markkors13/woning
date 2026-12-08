@@ -19,19 +19,26 @@ from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    entity_registry as er,
+)
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .afval import TIJD_PATROON, AfvalInstellingen
 from .afvalmelding import AfvalMelding, telefoons
+from .apparaten import Entiteit, koppel
 from .const import (
+    CONF_APPARATEN,
     CONF_LAMPEN,
     DOMAIN,
     LIJST_VELDEN,
     PANEEL_COMPONENT,
     PANEEL_STATISCH,
     PANEEL_URL,
+    STANDAARD_APPARATEN,
 )
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -52,10 +59,34 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-def paneel_data(entry: ConfigEntry) -> dict[str, Any]:
+def apparaten_data(hass: HomeAssistant, entry: ConfigEntry) -> list[dict[str, Any]]:
+    """Per gekozen apparaat: naam en welke entiteit welke rol heeft."""
+    apparaten = dr.async_get(hass)
+    entiteiten = er.async_get(hass)
+    uit = []
+    # Een entry van voor deze optie: de standaardapparaten.
+    for device_id in entry.data.get(CONF_APPARATEN, STANDAARD_APPARATEN):
+        apparaat = apparaten.async_get(device_id)
+        if apparaat is None or apparaat.disabled_by:
+            continue
+        gekoppeld = koppel([
+            Entiteit(e.entity_id, e.domain, e.platform, str(e.unique_id))
+            for e in er.async_entries_for_device(entiteiten, device_id)
+        ])
+        uit.append({
+            "id": device_id,
+            "naam": apparaat.name_by_user,
+            "model": apparaat.model,
+            **gekoppeld,
+        })
+    return uit
+
+
+def paneel_data(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     return {
         "entiteiten": {rol: waarde for rol, waarde in entry.data.items() if rol not in LIJST_VELDEN},
         "lampen": list(entry.data.get(CONF_LAMPEN, [])),
+        "apparaten": apparaten_data(hass, entry),
     }
 
 
@@ -68,7 +99,7 @@ def ws_data(
     if not entries:
         connection.send_error(msg["id"], "niet_geladen", "De Woning-integratie is niet geladen")
         return
-    connection.send_result(msg["id"], paneel_data(entries[0]))
+    connection.send_result(msg["id"], paneel_data(hass, entries[0]))
 
 
 def _melding(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg_id: int) -> AfvalMelding | None:
