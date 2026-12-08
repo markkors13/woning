@@ -747,7 +747,7 @@ class WoningPanel extends HTMLElement {
   // -- Overzicht ------------------------------------------------------------
 
   _overzicht() {
-    return [this._nuKaart(), this._energieKaart(), `<section class="raster twee">${this._zonKaart()}${this._wpKaart()}</section>`, this._laadKaart(), this._startKaart()].join("");
+    return [this._nuKaart(), this._energieKaart(), `<section class="raster twee">${this._zonKaart()}${this._wpKaart()}</section>`, this._laadKaart()].join("");
   }
 
   // -- Startpagina ----------------------------------------------------------
@@ -793,7 +793,7 @@ class WoningPanel extends HTMLElement {
 
   _startKaart() {
     if (!this._startData) return "";
-    const { gebruiker, systeem, actief } = this._startpagina();
+    const { gebruiker, systeem } = this._startpagina();
     const admin = this._hass?.user?.is_admin;
     const bezig = this._bezig.has("start") ? "disabled" : "";
     const knop = (actie, tekst, licht = false) => `<button class="knop${licht ? " licht" : ""}" data-actie="${actie}" ${bezig}>${tekst}</button>`;
@@ -805,19 +805,18 @@ class WoningPanel extends HTMLElement {
     } else if (!gebruiker && systeem === this._url) {
       tekst = "Woning is de startpagina voor iedereen.";
     } else {
-      tekst = "Open Home Assistant voortaan op deze pagina.";
+      tekst = "Open Home Assistant voortaan op Woning.";
       knoppen.push(knop("start-aan", "Maak mijn startpagina"));
     }
     if (admin) {
       if (systeem === this._url) knoppen.push(knop("start-systeem-uit", "Niet meer voor iedereen", true));
       else knoppen.push(knop("start-systeem-aan", "Voor iedereen", true));
     }
-    if (actief === this._url && !knoppen.length) return "";
     return `<section class="kaart">
       <h2>Startpagina</h2>
       <p class="sub">${tekst}${gebruiker && gebruiker !== this._url ? " Nu opent Home Assistant op een ander dashboard; dat wordt hiermee vervangen." : ""}</p>
       ${this._startFout ? `<p class="sub fout">Opslaan mislukt: ${esc(this._startFout)}</p>` : ""}
-      <div class="knoppen">${knoppen.join("")}</div>
+      ${knoppen.length ? `<div class="knoppen">${knoppen.join("")}</div>` : ""}
     </section>`;
   }
 
@@ -1354,7 +1353,7 @@ class WoningPanel extends HTMLElement {
   }
 
   _instellingen() {
-    return this._afvalKaart();
+    return this._afvalKaart() + this._startKaart();
   }
 
   _afvalKaart() {

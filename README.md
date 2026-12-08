@@ -19,7 +19,7 @@ dashboard "Ventilatie".
   die te wijzigen, de luchtkwaliteit en de stand over de afgelopen 24 uur.
 - **Verlichting**: de lampen uit de verlichtingssectie van "Mijn woning", met
   aan/uit, helderheid en een knop om alles uit te zetten.
-- **Instellingen**: de afvalmelding (zie hieronder).
+- **Instellingen**: de afvalmelding en de startpagina (zie hieronder).
 
 De tv's, soundbars en streamers staan in een eigen paneel: de integratie
 **Media** (`Projecten/Media`), met een tabblad per kamer.
@@ -65,8 +65,8 @@ verbergen.
 
 ## Startpagina
 
-Home Assistant biedt een eigen paneel niet aan als startpagina. Onderaan het
-overzicht staat daarom de kaart **Startpagina**: *Maak mijn startpagina* zet
+Home Assistant biedt een eigen paneel niet aan als startpagina. In het tabblad
+**Instellingen** staat daarom de kaart **Startpagina**: *Maak mijn startpagina* zet
 Woning als startpagina voor jouw gebruiker (op al je apparaten), *Voor
 iedereen* (alleen beheerders) voor alle gebruikers. Terug naar een gewoon
 dashboard kan met dezelfde kaart of door in je profiel een ander dashboard te
