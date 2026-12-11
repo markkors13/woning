@@ -74,7 +74,7 @@ STANDAARD_ENTITEITEN: dict[str, str] = {
     "net_vermogen": "sensor.p1_meter_power",
     "zon_verwacht": "sensor.solcast_pv_forecast_forecast_today",
     "wp_status": "sensor.ebusd_hmu00_ebusd_hmu00_statuscode",
-    "wp_vermogen": "sensor.ebusd_hmu00_ebusd_hmu00_currentconsumedpower",
+    "wp_vermogen": "sensor.ebusd_hmu00_rundataelectricpowerconsumption",
     "wp_compressor": "sensor.ebusd_hmu00_ebusd_hmu00_compressorspeedsensor",
     "boiler": "sensor.ebusd_ctlv_ebusd_ctlv_warmwasserstoragetemp_tempv",
     # Laden: sinds 2026-12-11 zonder EVCC (Peblar, Polestar, Laadplanner).

@@ -114,7 +114,11 @@ const fmt = (waarde, decimalen = 0) => {
   if (n === null) return "–";
   return n.toLocaleString("nl-NL", { minimumFractionDigits: decimalen, maximumFractionDigits: decimalen });
 };
-const kw = (w, decimalen = 2) => (getal(w) === null ? "–" : `${fmt(w / 1000, decimalen)} kW`);
+// Vermogen: onder 1000 W in watt, daarboven in kW.
+const kw = (w, decimalen = 2) => {
+  if (getal(w) === null) return "–";
+  return Math.round(Math.abs(w)) < 1000 ? `${fmt(w, 0)} W` : `${fmt(w / 1000, decimalen)} kW`;
+};
 const kwh = (waarde) => (getal(waarde) === null ? "–" : `${fmt(waarde, Math.abs(waarde) < 10 ? 1 : 0)} kWh`);
 const euro = (waarde, decimalen = 2) => (getal(waarde) === null ? "–" : `€ ${fmt(waarde, decimalen)}`);
 const graden = (waarde, decimalen = 1) => (getal(waarde) === null ? "–" : `${fmt(waarde, decimalen)} °C`);
