@@ -58,7 +58,7 @@ ENTITEIT_VELDEN: list[tuple[str, list[str], bool]] = [
 
 # Standaardwaarden, gecontroleerd in Home Assistant op 2026-12-06.
 STANDAARD_ENTITEITEN: dict[str, str] = {
-    "weer": "weather.forecast_home",
+    "weer": "weather.open_meteo",
     "buiten": "sensor.ebusd_ctlv_ebusd_ctlv_displayedoutsidetemp_tempv",
     "binnen": "sensor.ebusd_ctlv_ebusd_ctlv_z1roomtemp_tempv",
     "afval": "calendar.afvalbeheer_omrin",
