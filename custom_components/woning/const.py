@@ -38,16 +38,17 @@ ENTITEIT_VELDEN: list[tuple[str, list[str], bool]] = [
     ("wp_vermogen", ["sensor"], False),
     ("wp_compressor", ["sensor"], False),
     ("boiler", ["sensor"], False),
-    # Laden
-    ("auto_verbonden", ["binary_sensor"], False),
-    ("auto_laadt", ["binary_sensor"], False),
+    # Laden. Aangesloten/laadt: een binary sensor (aan) of een statussensor
+    # zoals die van de Peblar (suspended/charging/no_ev_connected).
+    ("auto_verbonden", ["binary_sensor", "sensor"], False),
+    ("auto_laadt", ["binary_sensor", "sensor"], False),
     ("auto_soc", ["sensor"], False),
     ("auto_bereik", ["sensor"], False),
     ("auto_laadvermogen", ["sensor"], False),
-    ("sessie_energie", ["sensor"], False),
-    ("sessie_zon", ["sensor"], False),
-    ("sessie_prijs_kwh", ["sensor"], False),
-    ("sessie_kosten", ["sensor"], False),
+    # Sessiesensoren van de Laadplanner: kWh als state, kosten en aandeel zon
+    # als attributen. De lopende sessie gaat voor, anders de laatste.
+    ("sessie_lopend", ["sensor"], False),
+    ("sessie_laatst", ["sensor"], False),
     # Ventilatie: twee relais; geen van beide aan = laag.
     ("wtw_midden", ["switch"], False),
     ("wtw_hoog", ["switch"], False),
@@ -76,20 +77,23 @@ STANDAARD_ENTITEITEN: dict[str, str] = {
     "wp_vermogen": "sensor.ebusd_hmu00_ebusd_hmu00_currentconsumedpower",
     "wp_compressor": "sensor.ebusd_hmu00_ebusd_hmu00_compressorspeedsensor",
     "boiler": "sensor.ebusd_ctlv_ebusd_ctlv_warmwasserstoragetemp_tempv",
-    "auto_verbonden": "binary_sensor.evcc_peblar_business_connected",
-    "auto_laadt": "binary_sensor.evcc_peblar_business_charging",
-    "auto_soc": "sensor.evcc_peblar_business_vehicle_soc",
-    "auto_bereik": "sensor.evcc_peblar_business_vehicle_range",
-    "auto_laadvermogen": "sensor.evcc_peblar_business_charge_power",
-    "sessie_energie": "sensor.evcc_peblar_business_session_energy",
-    "sessie_zon": "sensor.evcc_peblar_business_session_solar_percentage",
-    "sessie_prijs_kwh": "sensor.evcc_peblar_business_session_price_per_kwh",
-    "sessie_kosten": "sensor.evcc_peblar_business_session_price",
+    # Laden: sinds 2026-12-11 zonder EVCC (Peblar, Polestar, Laadplanner).
+    "auto_verbonden": "sensor.buiten_peblar_ev_charger_state",
+    "auto_laadt": "sensor.buiten_peblar_ev_charger_state",
+    "auto_soc": "sensor.laadplanner_geschatte_laadstand",
+    "auto_bereik": "sensor.polestar_range",
+    "auto_laadvermogen": "sensor.buiten_peblar_ev_charger_power",
+    "sessie_lopend": "sensor.laadplanner_lopende_sessie",
+    "sessie_laatst": "sensor.laadplanner_laatste_sessie",
     "wtw_midden": "switch.sonoff_1001f2355c_1",
     "wtw_hoog": "switch.sonoff_1001f2355c_2",
     "co2": "sensor.luchtkwaliteit_eco2",
     "tvoc": "sensor.luchtkwaliteit_tvoc",
 }
+
+# Rollen die naar EVCC wezen: vervallen (sessie_*) of naar de nieuwe standaard.
+EVCC_PREFIXEN = ("binary_sensor.evcc_", "sensor.evcc_")
+VERVALLEN_ROLLEN = ("sessie_energie", "sessie_zon", "sessie_prijs_kwh", "sessie_kosten")
 
 # De verlichtingssectie van het dashboard "Mijn woning".
 STANDAARD_LAMPEN = [

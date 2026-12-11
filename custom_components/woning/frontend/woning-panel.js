@@ -1024,19 +1024,28 @@ class WoningPanel extends HTMLElement {
 
   _laadKaart() {
     if (!this._extern("auto_soc") && !this._extern("auto_verbonden")) return "";
-    const verbonden = this._rol("auto_verbonden") === "on";
-    const laadt = this._rol("auto_laadt") === "on";
+    // Binary sensor: "on". Statussensor (Peblar, Polestar): de toestand zelf.
+    const status = (rol) => String(this._rol(rol) ?? "").toLowerCase();
+    const verbonden = ["on", "suspended", "charging", "connected", "error", "fault"].includes(status("auto_verbonden"));
+    const laadt = ["on", "charging"].includes(status("auto_laadt"));
     const soc = this._rolGetal("auto_soc");
     const bereik = this._rolGetal("auto_bereik");
     const vermogen = this._watt("auto_laadvermogen");
     const chip = laadt
       ? '<span class="chip goed">laadt</span>'
       : verbonden ? '<span class="chip">aangesloten</span>' : '<span class="chip">niet aangesloten</span>';
-    const sessie = [
-      this._rolGetal("sessie_energie") === null ? "" : kwh(this._rolGetal("sessie_energie")),
-      this._rolGetal("sessie_zon") === null ? "" : `${fmt(this._rolGetal("sessie_zon"))}% zon`,
-      this._rolGetal("sessie_prijs_kwh") === null ? "" : `${euro(this._rolGetal("sessie_prijs_kwh"))}/kWh`,
-      this._rolGetal("sessie_kosten") === null ? "" : `totaal ${euro(this._rolGetal("sessie_kosten"))}`,
+    // Laadplanner-sessie: kWh als state, kosten en aandeel zon als attributen.
+    const lopend = this._rolGetal("sessie_lopend") !== null;
+    const sessieRol = lopend ? "sessie_lopend" : "sessie_laatst";
+    const sessieKwh = this._rolGetal(sessieRol);
+    const attr = this._st(this._extern(sessieRol))?.attributes || {};
+    const kosten = getal(attr.kosten_eur);
+    const zon = getal(attr.pct_zon);
+    const sessie = sessieKwh === null ? "" : [
+      kwh(sessieKwh),
+      zon === null ? "" : `${fmt(zon)}% zon`,
+      kosten === null || !(sessieKwh > 0) ? "" : `${euro(kosten / sessieKwh)}/kWh`,
+      kosten === null ? "" : `totaal ${euro(kosten)}`,
     ].filter(Boolean).join(" · ");
     return `<section class="kaart">
       <div class="rij"><h2>Laden</h2>${this._paneelLink("laadplanner", "Laadplanner")}</div>
@@ -1048,7 +1057,7 @@ class WoningPanel extends HTMLElement {
         </div>
       </div>
       ${soc === null ? "" : `<div class="balk-bak"><span style="width:${Math.max(0, Math.min(100, soc))}%;background:${laadt ? "var(--wo-groen)" : "var(--wo-auto)"}"></span></div>`}
-      ${sessie ? `<p class="sub">Laatste sessie: ${sessie}</p>` : ""}
+      ${sessie ? `<p class="sub">${lopend ? "Huidige sessie" : "Laatste sessie"}: ${sessie}</p>` : ""}
     </section>`;
   }
 

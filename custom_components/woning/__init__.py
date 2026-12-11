@@ -30,6 +30,7 @@ from homeassistant.loader import async_get_integration
 from .afval import TIJD_PATROON, AfvalInstellingen
 from .afvalmelding import AfvalMelding, telefoons
 from .apparaten import Entiteit, koppel
+from .migratie import zonder_evcc
 from .const import (
     CONF_APPARATEN,
     CONF_LAMPEN,
@@ -161,6 +162,17 @@ async def ws_afval_test(
         connection.send_error(msg["id"], "versturen_mislukt", str(err))
         return
     connection.send_result(msg["id"], {"tekst": tekst})
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.1 -> 1.2: de autogegevens komen niet meer uit EVCC."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(
+            entry, data=zonder_evcc(dict(entry.data)), minor_version=2
+        )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
