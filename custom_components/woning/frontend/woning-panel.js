@@ -1894,4 +1894,6 @@ const CSS = `
   }
 `;
 
-customElements.define("woning-panel", WoningPanel);
+if (!customElements.get("woning-panel")) {
+  customElements.define("woning-panel", WoningPanel);
+}
