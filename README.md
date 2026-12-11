@@ -91,3 +91,7 @@ Woning als startpagina voor jouw gebruiker (op al je apparaten), *Voor
 iedereen* (alleen beheerders) voor alle gebruikers. Terug naar een gewoon
 dashboard kan met dezelfde kaart of door in je profiel een ander dashboard te
 kiezen.
+
+## Licentie
+
+[PolyForm Noncommercial 1.0.0](LICENSE): vrij te gebruiken, aan te passen en te delen voor privé- en ander niet-commercieel gebruik. Commercieel gebruik is niet toegestaan.
