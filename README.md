@@ -40,7 +40,10 @@ water (vaatwasser), temperatuur, toeren en fase (wasmachine), droogniveau en
 fase (droger), en de programma-opties die aan staan. Na afloop staat er
 "uitruimen" tot de deur opengaat; een apparaat zonder deursensor houdt dat tot
 het klaar-signaal vervalt. Een storing of een apparaat dat niet verbonden is,
-is ook te zien.
+is ook te zien. Een Home Connect-apparaat dat helemaal uit staat, verbreekt de
+verbinding en heet dan "Uitgeschakeld". Mist de integratie de start van een
+programma, dan staat het apparaat toch op "Bezig" zodra er een actief programma
+met voortgang is.
 
 Welke apparaten kies je in de opties van de integratie (veld *Apparaten*);
 de integratie zoekt zelf de entiteiten erbij, op hun unique_id. Ondersteund:
