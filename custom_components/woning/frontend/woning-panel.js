@@ -216,7 +216,7 @@ const THINQ_STAAT = {
 };
 const STAAT_TEKST = {
   uit: "Uit", gereed: "Gereed", uitgesteld: "Uitgestelde start", bezig: "Bezig", pauze: "Gepauzeerd",
-  actie: "Actie nodig", klaar: "Klaar", storing: "Storing", offline: "Niet verbonden", uitgeschakeld: "Uit",
+  actie: "Actie nodig", klaar: "Klaar", storing: "Storing", offline: "Niet verbonden",
 };
 const PROGRAMMA = {
   // vaatwasser
@@ -1077,7 +1077,7 @@ class WoningPanel extends HTMLElement {
     if (a.bron === "home_connect") {
       // Home Connect-apparaten verbreken de verbinding als ze helemaal uit staan;
       // "Niet verbonden" alleen als de integratie zelf niets weet.
-      if (this._waarde(r.verbonden) === "off") return { ...uit, staat: "uitgeschakeld" };
+      if (this._waarde(r.verbonden) === "off") return { ...uit, staat: "uit" };
       const status = this._waarde(r.status);
       if (status === null) return uit;
       uit.staat = HC_STAAT[laatsteDeel(status)] || "gereed";
@@ -1758,7 +1758,7 @@ const CSS = `
   .apparaat.bezig .app-icoon, .apparaat.klaar .app-icoon { color: var(--wo-groen); background: color-mix(in srgb, var(--wo-groen) 18%, transparent); }
   .apparaat.pauze .app-icoon, .apparaat.uitgesteld .app-icoon, .apparaat.actie .app-icoon { color: var(--wo-warm); background: color-mix(in srgb, var(--wo-warm) 20%, transparent); }
   .apparaat.storing .app-icoon { color: var(--error-color, #db4437); background: color-mix(in srgb, var(--error-color, #db4437) 18%, transparent); }
-  .apparaat.offline, .apparaat.uitgeschakeld { opacity: .6; }
+  .apparaat.offline { opacity: .6; }
   .app-naam { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
   .app-naam .sub { margin: 0; }
   .app-chips { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
