@@ -216,7 +216,7 @@ const THINQ_STAAT = {
 };
 const STAAT_TEKST = {
   uit: "Uit", gereed: "Gereed", uitgesteld: "Uitgestelde start", bezig: "Bezig", pauze: "Gepauzeerd",
-  actie: "Actie nodig", klaar: "Klaar", storing: "Storing", offline: "Niet verbonden", uitgeschakeld: "Uitgeschakeld",
+  actie: "Actie nodig", klaar: "Klaar", storing: "Storing", offline: "Niet verbonden", uitgeschakeld: "Uit",
 };
 const PROGRAMMA = {
   // vaatwasser
