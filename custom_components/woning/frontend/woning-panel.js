@@ -1067,6 +1067,14 @@ class WoningPanel extends HTMLElement {
 
   // -- Apparaten ------------------------------------------------------------
 
+  // Werkt de Home Connect-integratie? Ja als een ander Home Connect-apparaat
+  // een bekende verbindingsstatus heeft.
+  _homeConnectWerkt(a) {
+    return (this._data?.apparaten || []).some(
+      (b) => b !== a && b.bron === "home_connect" && this._waarde(b.rollen?.verbonden) !== null,
+    );
+  }
+
   // Toestand van één apparaat, los van het merk.
   _apparaat(a) {
     const r = a.rollen || {};
@@ -1077,8 +1085,13 @@ class WoningPanel extends HTMLElement {
     if (a.bron === "home_connect") {
       // Home Connect-apparaten verbreken de verbinding als ze helemaal uit staan;
       // "Niet verbonden" alleen als de integratie zelf niets weet.
-      if (this._waarde(r.verbonden) === "off") return { ...uit, staat: "uit" };
+      const verbonden = this._waarde(r.verbonden);
+      if (verbonden === "off") return { ...uit, staat: "uit" };
       const status = this._waarde(r.status);
+      // Na een herstart van HA kent Home Connect een apparaat dat uit staat niet:
+      // dan is alles unavailable, ook de verbindingssensor. Werkt de integratie
+      // wel (een ander Home Connect-apparaat is bekend), dan staat dit apparaat uit.
+      if (verbonden === null && status === null && this._homeConnectWerkt(a)) return { ...uit, staat: "uit" };
       if (status === null) return uit;
       uit.staat = HC_STAAT[laatsteDeel(status)] || "gereed";
       if (uit.staat === "gereed" && laatsteDeel(this._waarde(r.aan)) !== "On" && r.aan) uit.staat = "uit";
