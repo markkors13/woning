@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er, selector
 
 from .const import (
+    APPARAATKLASSEN,
     CONF_APPARATEN,
     CONF_LAMPEN,
     DOMAIN,
@@ -41,9 +42,10 @@ def _schema() -> vol.Schema:
     velden: dict[Any, Any] = {}
     for rol, domeinen, verplicht in ENTITEIT_VELDEN:
         sleutel = vol.Required if verplicht else vol.Optional
-        velden[sleutel(rol)] = selector.EntitySelector(
-            selector.EntitySelectorConfig(domain=domeinen)
-        )
+        filter_ = selector.EntitySelectorConfig(domain=domeinen)
+        if klasse := APPARAATKLASSEN.get(rol):
+            filter_["device_class"] = klasse
+        velden[sleutel(rol)] = selector.EntitySelector(filter_)
     velden[vol.Optional(CONF_LAMPEN)] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="light", multiple=True)
     )

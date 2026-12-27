@@ -41,6 +41,8 @@
           "wtw_hoog": "Ventilation relay 'high' (switch)",
           "co2": "Air quality: CO2 (sensor)",
           "tvoc": "Air quality: TVOC (sensor)",
+          "water_totaal": "Water meter: total usage (sensor, m³)",
+          "water_doorstroming": "Water meter: flow rate (sensor, L/min)",
           "lampen": "Lights for the Lighting tab (in this order)",
           "apparaten": "Appliances for the Appliances tile (dishwasher, washing machine, dryer)"
         }
@@ -86,6 +88,8 @@
           "wtw_hoog": "Ventilation relay 'high' (switch)",
           "co2": "Air quality: CO2 (sensor)",
           "tvoc": "Air quality: TVOC (sensor)",
+          "water_totaal": "Water meter: total usage (sensor, m³)",
+          "water_doorstroming": "Water meter: flow rate (sensor, L/min)",
           "lampen": "Lights for the Lighting tab (in this order)",
           "apparaten": "Appliances for the Appliances tile (dishwasher, washing machine, dryer)"
         }

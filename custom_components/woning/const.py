@@ -54,7 +54,16 @@ ENTITEIT_VELDEN: list[tuple[str, list[str], bool]] = [
     ("wtw_hoog", ["switch"], False),
     ("co2", ["sensor"], False),
     ("tvoc", ["sensor"], False),
+    # Watermeter: totaalstand (m³) en doorstroming (L/min).
+    ("water_totaal", ["sensor"], False),
+    ("water_doorstroming", ["sensor"], False),
 ]
+
+# In het formulier alleen sensoren van deze soort aanbieden.
+APPARAATKLASSEN: dict[str, str] = {
+    "water_totaal": "water",
+    "water_doorstroming": "volume_flow_rate",
+}
 
 # Standaardwaarden, gecontroleerd in Home Assistant op 2026-12-06.
 STANDAARD_ENTITEITEN: dict[str, str] = {

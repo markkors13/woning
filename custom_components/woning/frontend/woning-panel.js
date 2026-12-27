@@ -101,6 +101,11 @@ const BESTEMMINGEN = [
 ];
 const ENERGIE_ROLLEN = ["energie_afname", "energie_teruglevering", "energie_zon", ...BESTEMMINGEN.map(([rol]) => rol)];
 
+// Verbruik per periode uit de statistieken: energie in kWh, water in m³.
+const STATISTIEK_ROLLEN = [...ENERGIE_ROLLEN, "water_totaal"];
+// Doorstroming naar liter per minuut.
+const PER_MINUUT = { "L/min": 1, "l/min": 1, "L/h": 1 / 60, "L/s": 60, "mL/s": 0.06, "m³/h": 1000 / 60, "m³/min": 1000, "m³/s": 60_000 };
+
 const esc = (tekst) =>
   String(tekst ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -452,7 +457,7 @@ class WoningPanel extends HTMLElement {
     const kalender = PERIODES.find(([id]) => id === periode)[2];
     const waarden = {};
     await Promise.all(
-      ENERGIE_ROLLEN.map(async (rol) => {
+      STATISTIEK_ROLLEN.map(async (rol) => {
         const id = this._extern(rol);
         if (!id) return;
         const res = await this._ws({
@@ -460,6 +465,7 @@ class WoningPanel extends HTMLElement {
           statistic_id: id,
           types: ["change"],
           calendar: { period: kalender },
+          ...(rol === "water_totaal" ? { units: { volume: "m³" } } : {}),
         });
         waarden[rol] = getal(res?.change);
       }),
@@ -600,7 +606,7 @@ class WoningPanel extends HTMLElement {
   // Een eigen paneel alleen linken als het in deze installatie bestaat.
   _paneelLink(pad, tekst) {
     const panels = this._hass?.panels;
-    if (panels && !panels[pad]) return "";
+    if (panels && !panels[pad.split("#")[0]]) return "";
     return `<button class="link-knop" data-actie="ga" data-waarde="/${pad}" aria-label="${esc(tekst)}">${esc(tekst)} ›</button>`;
   }
 
@@ -824,7 +830,7 @@ class WoningPanel extends HTMLElement {
   // -- Overzicht ------------------------------------------------------------
 
   _overzicht() {
-    return [this._nuKaart(), this._energieKaart(), `<section class="raster twee">${this._zonKaart()}${this._wpKaart()}</section>`, this._laadKaart(), this._apparatenKaart()].join("");
+    return [this._nuKaart(), this._energieKaart(), `<section class="raster twee">${this._zonKaart()}${this._wpKaart()}${this._waterKaart()}</section>`, this._laadKaart(), this._apparatenKaart()].join("");
   }
 
   // -- Startpagina ----------------------------------------------------------
@@ -1026,6 +1032,20 @@ class WoningPanel extends HTMLElement {
         <div><div class="label">Vermogen</div><div class="middel">${vermogen === null ? "–" : kw(vermogen, 1)}</div></div>
         ${this._extern("wp_compressor") ? `<div><div class="label">Compressor</div><div class="middel">${compressor === null ? "–" : fmt(compressor)}</div></div>` : ""}
       </div>
+    </section>`;
+  }
+
+  // Alleen verbruik; het tarief en de kosten staan in het paneel Energie.
+  _waterKaart() {
+    if (!this._extern("water_totaal")) return "";
+    const vandaag = getal(this._energie.dag?.waarden?.water_totaal);
+    const ruw = this._rolGetal("water_doorstroming");
+    const nu = ruw === null ? null : ruw * (PER_MINUUT[this._eenheid("water_doorstroming")] ?? 1);
+    const inLiters = vandaag !== null && vandaag < 0.9995;
+    return `<section class="kaart">
+      <div class="rij"><h2>Water</h2>${this._paneelLink("energie#water", "Details")}</div>
+      <div class="groot">${vandaag === null ? "–" : inLiters ? fmt(vandaag * 1000) : fmt(vandaag, 2)} <small>${inLiters ? "L" : "m³"} vandaag</small></div>
+      <div class="sub">${this._rolGetal("water_totaal") === null ? "De watermeter geeft nu geen stand door." : nu === null ? "" : nu > 0 ? `Er stroomt nu ${fmt(nu, 1)} L/min` : "Er stroomt nu geen water"}</div>
     </section>`;
   }
 

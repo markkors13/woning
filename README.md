@@ -14,6 +14,8 @@ Lovelace-dashboard "Dashboard" en het dashboard "Ventilatie".
     (verwarming, warm water, koelen, auto, overig);
   - zonnepanelen, warmtepomp en laden, elk met een link naar het eigen paneel
     als dat geïnstalleerd is;
+  - water vandaag en de doorstroming nu, als er een watermeter gekoppeld is
+    (opties *Watermeter*); tarief en kosten staan in het paneel Energie;
   - de huishoudelijke apparaten (zie hieronder).
 - **Ventilatie**: de huidige stand van de WTW (laag, midden, hoog), knoppen om
   die te wijzigen, de luchtkwaliteit en de stand over de afgelopen 24 uur.
@@ -75,7 +77,7 @@ pip install -r requirements_test.txt
 pytest
 ```
 
-De tests dekken de pure afvallogica (`afval.py`) en draaien zonder Home
+De tests dekken de pure logica (afval, apparaten, migratie) en de velden, en draaien zonder Home
 Assistant.
 
 ## Installeren

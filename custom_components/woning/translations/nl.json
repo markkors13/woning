@@ -41,6 +41,8 @@
           "wtw_hoog": "Ventilatierelais 'hoog' (switch)",
           "co2": "Luchtkwaliteit: CO2 (sensor)",
           "tvoc": "Luchtkwaliteit: TVOC (sensor)",
+          "water_totaal": "Watermeter: totaalstand (sensor, m³)",
+          "water_doorstroming": "Watermeter: doorstroming (sensor, L/min)",
           "lampen": "Lampen voor het tabblad Verlichting (in deze volgorde)",
           "apparaten": "Apparaten voor de tegel Apparaten (vaatwasser, wasmachine, droger)"
         }
@@ -86,6 +88,8 @@
           "wtw_hoog": "Ventilatierelais 'hoog' (switch)",
           "co2": "Luchtkwaliteit: CO2 (sensor)",
           "tvoc": "Luchtkwaliteit: TVOC (sensor)",
+          "water_totaal": "Watermeter: totaalstand (sensor, m³)",
+          "water_doorstroming": "Watermeter: doorstroming (sensor, L/min)",
           "lampen": "Lampen voor het tabblad Verlichting (in deze volgorde)",
           "apparaten": "Apparaten voor de tegel Apparaten (vaatwasser, wasmachine, droger)"
         }
