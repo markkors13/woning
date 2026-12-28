@@ -11,7 +11,8 @@
 // lampen en scènes komen uit Home Assistant. `zone` = Hue-zone met de scènes
 // voor de hele verdieping.
 // Zelfde ?v= als dit bestand, zodat een update ook de achtergrond ververst.
-const ACHTERGROND = import(`./achtergrond.js${new URL(import.meta.url).search}`);
+// De hash in ?v= gaat alleen over dit bestand: hoog a= op als achtergrond.js wijzigt.
+const ACHTERGROND = import(`./achtergrond.js${new URL(import.meta.url).search || "?"}&a=2`);
 
 const INDELING = [
   { naam: "Benedenverdieping", zone: "light.benedenverdieping", kamers: ["light.woonkamer", "light.keuken", "light.buiten"] },
