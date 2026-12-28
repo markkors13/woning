@@ -10,6 +10,9 @@
 // Verlichting per verdieping. Kamers zijn Hue-kamers (lichtgroepen); hun
 // lampen en scènes komen uit Home Assistant. `zone` = Hue-zone met de scènes
 // voor de hele verdieping.
+// Zelfde ?v= als dit bestand, zodat een update ook de achtergrond ververst.
+const ACHTERGROND = import(`./achtergrond.js${new URL(import.meta.url).search}`);
+
 const INDELING = [
   { naam: "Benedenverdieping", zone: "light.benedenverdieping", kamers: ["light.woonkamer", "light.keuken", "light.buiten"] },
   { naam: "Bovenverdieping", zone: null, kamers: ["light.slaapkamer", "light.mara"] },
@@ -300,6 +303,7 @@ class WoningPanel extends HTMLElement {
   set hass(hass) {
     const eerste = !this._hass;
     this._hass = hass;
+    this._achtergrond?.zetDonker(Boolean(hass.themes?.darkMode));
     if (this._menu) this._menu.hass = hass;
     if (eerste) {
       this._bouw();
@@ -368,6 +372,10 @@ class WoningPanel extends HTMLElement {
     this._main = root.querySelector("main");
     this._scroll = root.querySelector(".scroll");
     this._tabs = root.querySelector(".tabs");
+    ACHTERGROND.then(({ Achtergrond }) => {
+      this._achtergrond = new Achtergrond(this);
+      this._achtergrond.zetDonker(Boolean(this._hass.themes?.darkMode));
+    }).catch((fout) => console.warn("Achtergrond niet geladen", fout));
     if (customElements.get("ha-menu-button")) {
       this._menu = document.createElement("ha-menu-button");
       this._menu.hass = this._hass;
