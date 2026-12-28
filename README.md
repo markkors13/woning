@@ -70,6 +70,16 @@ bericht met de eerstvolgende lediging. Wijzigen kan alleen een beheerder.
 De instellingen staan in `.storage/woning.afvalmelding`; de afvalkalender is
 die uit de opties van de integratie.
 
+## Achtergrond
+
+Achter de kop en de tabbladen staat een foto van het huis: `dag.jpg` bij een
+licht thema, `avond.jpg` bij een donker thema. De foto's horen niet bij deze
+repository; zet ze zelf in `config/www/woning/`. Ontbreekt er een, dan toont het
+paneel een tekening. Bestanden in `config/www` zijn zonder inloggen op te vragen
+voor wie het adres kent.
+
+De plaats van het huis op de foto staat in `HUIS` in `frontend/achtergrond.js`.
+
 ## Testen
 
 ```

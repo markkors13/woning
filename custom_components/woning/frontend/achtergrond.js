@@ -1,6 +1,7 @@
 // Achtergrond van het paneel Woning: Het eigen huis; donker met de lampen aan.
-// Een getekende afbeelding (SVG) achter de kop en de tabbladen, die onderaan
-// overloopt in de achtergrondkleur. Schuift mee met de inhoud.
+// Een foto uit Home Assistant (/config/www/woning), of anders een getekende
+// afbeelding (SVG), achter de kop en de tabbladen. Loopt onderaan over in de
+// achtergrondkleur en schuift mee met de inhoud.
 
 const VOORVOEGSEL = "wo";
 // Vanaf deze x staat het onderwerp; op een smal scherm is alleen dat deel te zien.
@@ -13,6 +14,21 @@ const BREEDTE = 1180;
 const GROND = 300;
 // Hoogte van de tekening die onder de tabbladen zichtbaar blijft.
 const ZICHTBAAR = 240;
+
+// De foto's staan alleen in Home Assistant, niet in deze (openbare) repository.
+// Ontbreekt er een, dan komt de tekening. Browsers bewaren /local lang: hoog v= op
+// als een foto wijzigt.
+const FOTO = { licht: "/local/woning/dag.jpg?v=1", donker: "/local/woning/avond.jpg?v=1" };
+// Plaats van het huis op de foto, bij een breedte van 1493.
+const HUIS = { breedte: 1493, nok: 182, grond: 522, midden: 752 };
+
+const laadFoto = (donker) => new Promise((klaar) => {
+  const foto = new Image();
+  foto.alt = "";
+  foto.onload = () => klaar(foto);
+  foto.onerror = () => klaar(null);
+  foto.src = donker ? FOTO.donker : FOTO.licht;
+});
 
 // -- tekenhulpjes -----------------------------------------------------------
 
@@ -87,7 +103,10 @@ function svg(donker) {
 const CSS = `
   :host { position: relative; background: var(--ag-basis); }
   .achtergrond { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
-  .achtergrond svg { display: block; will-change: transform, opacity; }
+  .achtergrond > * { display: block; will-change: transform, opacity; }
+  .achtergrond .foto { position: relative; overflow: hidden; }
+  .achtergrond img { position: absolute; max-width: none; }
+  .achtergrond .waas { position: absolute; inset: 0; }
   .kop, .tabs, .scroll { position: relative; }
   .kop { background: none; color: var(--primary-text-color); }
   .titel { font-weight: 500; }
@@ -113,19 +132,65 @@ export class Achtergrond {
     new ResizeObserver(() => this._maat()).observe(this._scroll);
   }
 
-  zetDonker(donker) {
+  async zetDonker(donker) {
     if (donker === this._donker) return;
     this._donker = donker;
     this._paneel.style.setProperty("--ag-basis", (donker ? DONKER : LICHT).base);
-    this._vak.innerHTML = svg(donker);
-    this._svg = this._vak.firstElementChild;
+    // Alvast ruimte maken voor de foto, zodat de kaarten straks niet verspringen.
+    if (!this._beeld) this._maat();
+    const foto = await laadFoto(donker);
+    if (donker !== this._donker) return; // Intussen weer gewisseld.
+    this._foto = foto;
+    if (foto) {
+      this._beeld = document.createElement("div");
+      this._beeld.className = "foto";
+      this._waas = document.createElement("div");
+      this._waas.className = "waas";
+      this._beeld.append(foto, this._waas);
+      this._vak.replaceChildren(this._beeld);
+    } else {
+      this._vak.innerHTML = svg(donker);
+      this._beeld = this._vak.firstElementChild;
+    }
     this._maat();
   }
 
   _maat() {
     const breedte = this._vak.clientWidth;
     const hoogte = this._vak.clientHeight;
-    if (!this._svg || !breedte || !hoogte) return;
+    if (!breedte || !hoogte) return;
+    if (this._beeld && !this._foto) this._maatTekening(breedte, hoogte);
+    else this._maatFoto(breedte, hoogte);
+    this._paneel.style.setProperty("--ag-ruimte", `${this._ruimte}px`);
+    this._schuif();
+  }
+
+  // Het huis staat deels achter de tabbladen; dat scheelt hoogte.
+  _maatFoto(breedte, hoogte) {
+    const laag = Math.min(1, Math.max(0.4, hoogte / 750));
+    const ruim = Math.min(1.25, Math.max(1, breedte / 1400));
+    this._ruimte = Math.round(Math.min(breedte / 3, 240 * ruim) * laag);
+    if (!this._foto) return;
+    const schaal = Math.max(breedte / HUIS.breedte, Math.min(breedte / 600, 0.75));
+    const begin = this._scroll.offsetTop;
+    const kaart = begin + this._ruimte;
+    const fotoBreed = HUIS.breedte * schaal;
+    const fotoHoog = (fotoBreed * this._foto.naturalHeight) / this._foto.naturalWidth;
+    // De grond vlak boven de eerste kaart, maar de nok blijft in beeld.
+    const boven = Math.min(0, Math.max(kaart - HUIS.grond * schaal, 8 - HUIS.nok * schaal));
+    const links = Math.min(0, Math.max(breedte - fotoBreed, breedte / 2 - HUIS.midden * schaal));
+    const totaal = Math.min(kaart + 110, boven + fotoHoog);
+    this._beeld.style.height = `${totaal}px`;
+    Object.assign(this._foto.style, { left: `${links}px`, top: `${boven}px`, width: `${fotoBreed}px` });
+    // Waas achter de titel, en onderaan de overgang naar de achtergrondkleur.
+    const waas = (sterkte) => (this._donker ? `rgba(8,14,28,${sterkte})` : `rgba(255,255,255,${sterkte})`);
+    this._waas.style.background =
+      `radial-gradient(420px 130px at 0 0, ${waas(this._donker ? 0.6 : 0.75)}, transparent), ` +
+      `linear-gradient(${waas(this._donker ? 0.4 : 0.45)}, transparent ${begin}px), ` +
+      `linear-gradient(transparent ${kaart - 10}px, var(--ag-basis) ${totaal - 1}px)`;
+  }
+
+  _maatTekening(breedte, hoogte) {
     // Telefoon: 540 van de 1180 in beeld. Heel breed: iets groter. Laag scherm
     // (telefoon liggend): kleiner, zodat de kaarten in beeld blijven.
     const schaal = Math.min(
@@ -140,18 +205,16 @@ export class Achtergrond {
     this._ruimte = ruimte;
     const grond = this._scroll.offsetTop + ruimte - 4 * schaal;
     const totaal = grond + 170 * schaal;
-    this._svg.setAttribute("width", breedte);
-    this._svg.setAttribute("height", totaal);
-    this._svg.setAttribute("viewBox", `${links} ${GROND - grond / schaal} ${beeld} ${totaal / schaal}`);
-    this._paneel.style.setProperty("--ag-ruimte", `${ruimte}px`);
-    this._schuif();
+    this._beeld.setAttribute("width", breedte);
+    this._beeld.setAttribute("height", totaal);
+    this._beeld.setAttribute("viewBox", `${links} ${GROND - grond / schaal} ${beeld} ${totaal / schaal}`);
   }
 
   _schuif() {
-    if (!this._svg) return;
+    if (!this._beeld) return;
     const y = Math.max(0, this._scroll.scrollTop);
-    this._svg.style.transform = `translateY(${-y}px)`;
+    this._beeld.style.transform = `translateY(${-y}px)`;
     // Vervaagt onderweg, zodat de titel en losse tekst leesbaar blijven.
-    this._svg.style.opacity = Math.max(0, 1 - y / (0.6 * this._ruimte)).toFixed(3);
+    this._beeld.style.opacity = Math.max(0, 1 - y / (0.6 * this._ruimte)).toFixed(3);
   }
 }
