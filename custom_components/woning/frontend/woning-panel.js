@@ -12,7 +12,7 @@
 // voor de hele verdieping.
 // Zelfde ?v= als dit bestand, zodat een update ook de achtergrond ververst.
 // De hash in ?v= gaat alleen over dit bestand: hoog a= op als achtergrond.js wijzigt.
-const ACHTERGROND = import(`./achtergrond.js${new URL(import.meta.url).search || "?"}&a=4`);
+const ACHTERGROND = import(`./achtergrond.js${new URL(import.meta.url).search || "?"}&a=5`);
 
 const INDELING = [
   { naam: "Benedenverdieping", zone: "light.benedenverdieping", kamers: ["light.woonkamer", "light.keuken", "light.buiten"] },

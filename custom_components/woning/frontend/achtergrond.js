@@ -26,8 +26,15 @@ const laadFoto = (donker) => new Promise((klaar) => {
   const foto = new Image();
   foto.alt = "";
   foto.onload = () => klaar(foto);
-  foto.onerror = () => klaar(null);
-  foto.src = donker ? FOTO.donker : FOTO.licht;
+  const adres = donker ? FOTO.donker : FOTO.licht;
+  foto.onerror = async () => {
+    // Browsers onthouden ook dat een foto ontbrak: vraag het eenmaal opnieuw aan HA.
+    foto.onerror = () => klaar(null);
+    const antwoord = await fetch(adres, { cache: "reload" }).catch(() => null);
+    if (antwoord?.ok) foto.src = URL.createObjectURL(await antwoord.blob());
+    else klaar(null);
+  };
+  foto.src = adres;
 });
 
 // -- tekenhulpjes -----------------------------------------------------------
