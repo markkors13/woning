@@ -1701,7 +1701,8 @@ const CSS = `
     --wo-hoog: #00796b;
     --wo-groen: var(--success-color, #2fb46e);
     /* Donkerder groen: witte tekst erop haalt een contrast van 4,5:1. */
-    --wo-groen-vol: color-mix(in srgb, var(--wo-groen) 78%, #000);
+    --wo-groen-vol: var(--paneel-knop-kleur, color-mix(in srgb, var(--wo-groen) 78%, #000));
+    --wo-op-groen: var(--paneel-knop-tekst, #fff);
     --wo-link: color-mix(in srgb, var(--primary-color) 60%, var(--primary-text-color));
     --wo-rand: var(--divider-color, rgba(127,127,127,.25));
     --wo-kaart: var(--card-background-color, var(--ha-card-background, #fff));
@@ -1742,7 +1743,7 @@ const CSS = `
     background: var(--wo-kaart); color: var(--primary-text-color);
     font: inherit; font-size: 14px; cursor: pointer; padding: 0 6px;
   }
-  .tabs button.actief { background: var(--wo-groen-vol); border-color: var(--wo-groen-vol); color: #fff; font-weight: 500; }
+  .tabs button.actief { background: var(--wo-groen-vol); border-color: var(--wo-groen-vol); color: var(--wo-op-groen); font-weight: 500; }
   main {
     max-width: 960px; margin: 0 auto;
     padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
@@ -1829,7 +1830,7 @@ const CSS = `
   .knop, .segment button, .link, .link-knop, .stand, .lamp-knop, .schakelaar { -webkit-tap-highlight-color: transparent; }
   .knop {
     min-height: 44px; padding: 0 18px; border-radius: 22px; border: none;
-    background: var(--wo-groen-vol); color: #fff; font: inherit; font-weight: 500; cursor: pointer;
+    background: var(--wo-groen-vol); color: var(--wo-op-groen); font: inherit; font-weight: 500; cursor: pointer;
   }
   .knop.licht { background: transparent; color: color-mix(in srgb, var(--wo-groen) 60%, var(--primary-text-color)); border: 1px solid var(--wo-groen); }
   .knop:disabled { opacity: .5; cursor: default; }
@@ -1845,7 +1846,7 @@ const CSS = `
   .segment { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--wo-rand); border-radius: 22px; overflow: hidden; }
   .segment.vier { grid-template-columns: repeat(4, 1fr); background: var(--wo-kaart); margin-top: 8px; }
   .segment button { min-height: 38px; border: none; background: transparent; color: var(--primary-text-color); font: inherit; font-size: 14px; cursor: pointer; padding: 0 4px; }
-  .segment button.actief { background: var(--wo-groen-vol); color: #fff; }
+  .segment button.actief { background: var(--wo-groen-vol); color: var(--wo-op-groen); }
 
   .ventilator { width: 100%; height: auto; display: block; }
   .bladen { transform-origin: 60px 60px; }
@@ -1859,7 +1860,7 @@ const CSS = `
     background: var(--wo-kaart); color: var(--primary-text-color); font: inherit; font-size: 15px; font-weight: 500;
     cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   }
-  .stand.actief { background: var(--wo-groen-vol); border-color: var(--wo-groen-vol); color: #fff; }
+  .stand.actief { background: var(--wo-groen-vol); border-color: var(--wo-groen-vol); color: var(--wo-op-groen); }
   .stand:disabled { opacity: .6; cursor: default; }
   .streepjes { display: flex; gap: 3px; align-items: flex-end; height: 14px; }
   .streepjes i { width: 5px; border-radius: 2px; background: currentColor; opacity: .25; }
