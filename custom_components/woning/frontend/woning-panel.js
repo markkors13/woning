@@ -10,10 +10,6 @@
 // Verlichting per verdieping. Kamers zijn Hue-kamers (lichtgroepen); hun
 // lampen en scènes komen uit Home Assistant. `zone` = Hue-zone met de scènes
 // voor de hele verdieping.
-// Zelfde ?v= als dit bestand, zodat een update ook de achtergrond ververst.
-// De hash in ?v= gaat alleen over dit bestand: hoog a= op als achtergrond.js wijzigt.
-const ACHTERGROND = import(`./achtergrond.js${new URL(import.meta.url).search || "?"}&a=5`);
-
 const INDELING = [
   { naam: "Benedenverdieping", zone: "light.benedenverdieping", kamers: ["light.woonkamer", "light.keuken", "light.buiten"] },
   { naam: "Bovenverdieping", zone: null, kamers: ["light.slaapkamer", "light.mara"] },
@@ -121,7 +117,9 @@ const getal = (waarde) => {
 const fmt = (waarde, decimalen = 0) => {
   const n = getal(waarde);
   if (n === null) return "–";
-  return n.toLocaleString("nl-NL", { minimumFractionDigits: decimalen, maximumFractionDigits: decimalen });
+  const tekst = n.toLocaleString("nl-NL", { minimumFractionDigits: decimalen, maximumFractionDigits: decimalen });
+  // Afgerond op nul: geen minteken ("-0,0").
+  return /^-[0,]+$/.test(tekst) ? tekst.slice(1) : tekst;
 };
 // Vermogen: onder 1000 W in watt, daarboven in kW.
 const kw = (w, decimalen = 2) => {
@@ -304,7 +302,6 @@ class WoningPanel extends HTMLElement {
   set hass(hass) {
     const eerste = !this._hass;
     this._hass = hass;
-    this._achtergrond?.zetDonker(Boolean(hass.themes?.darkMode));
     if (this._menu) this._menu.hass = hass;
     if (eerste) {
       this._bouw();
@@ -373,10 +370,6 @@ class WoningPanel extends HTMLElement {
     this._main = root.querySelector("main");
     this._scroll = root.querySelector(".scroll");
     this._tabs = root.querySelector(".tabs");
-    ACHTERGROND.then(({ Achtergrond }) => {
-      this._achtergrond = new Achtergrond(this);
-      this._achtergrond.zetDonker(Boolean(this._hass.themes?.darkMode));
-    }).catch((fout) => console.warn("Achtergrond niet geladen", fout));
     if (customElements.get("ha-menu-button")) {
       this._menu = document.createElement("ha-menu-button");
       this._menu.hass = this._hass;
@@ -385,6 +378,8 @@ class WoningPanel extends HTMLElement {
       root.querySelector(".menu").appendChild(this._menu);
     }
     root.addEventListener("click", (ev) => this._klik(ev));
+    // Zonder luisteraar op touchstart toont Safari (iOS) geen :active.
+    root.addEventListener("touchstart", () => {}, { passive: true });
     root.addEventListener("pointermove", (ev) => this._tip(ev));
     root.addEventListener("pointerdown", (ev) => this._tip(ev));
     root.addEventListener("pointerout", (ev) => {
@@ -1705,6 +1700,9 @@ const CSS = `
     --wo-midden: #26a69a;
     --wo-hoog: #00796b;
     --wo-groen: var(--success-color, #2fb46e);
+    /* Donkerder groen: witte tekst erop haalt een contrast van 4,5:1. */
+    --wo-groen-vol: color-mix(in srgb, var(--wo-groen) 78%, #000);
+    --wo-link: color-mix(in srgb, var(--primary-color) 60%, var(--primary-text-color));
     --wo-rand: var(--divider-color, rgba(127,127,127,.25));
     --wo-kaart: var(--card-background-color, var(--ha-card-background, #fff));
     display: flex;
@@ -1717,8 +1715,10 @@ const CSS = `
     color: var(--primary-text-color);
     font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif);
     -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
   }
   * { box-sizing: border-box; }
+  button:active:not(:disabled) { opacity: .6; }
   .kop {
     flex: none;
     display: flex; align-items: center; gap: 4px;
@@ -1742,7 +1742,7 @@ const CSS = `
     background: var(--wo-kaart); color: var(--primary-text-color);
     font: inherit; font-size: 14px; cursor: pointer; padding: 0 6px;
   }
-  .tabs button.actief { background: var(--wo-groen); border-color: var(--wo-groen); color: #fff; font-weight: 500; }
+  .tabs button.actief { background: var(--wo-groen-vol); border-color: var(--wo-groen-vol); color: #fff; font-weight: 500; }
   main {
     max-width: 960px; margin: 0 auto;
     padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
@@ -1777,8 +1777,8 @@ const CSS = `
     display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px;
     background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); color: var(--secondary-text-color);
   }
-  .chip.goed { background: color-mix(in srgb, var(--wo-groen) 18%, transparent); color: var(--wo-groen); }
-  .chip.let-op { background: color-mix(in srgb, var(--wo-warm) 20%, transparent); color: var(--wo-warm); }
+  .chip.goed { background: color-mix(in srgb, var(--wo-groen) 18%, transparent); color: color-mix(in srgb, var(--wo-groen) 60%, var(--primary-text-color)); }
+  .chip.let-op { background: color-mix(in srgb, var(--wo-warm) 20%, transparent); color: color-mix(in srgb, var(--wo-warm) 60%, var(--primary-text-color)); }
   .chip.waarschuwing { background: color-mix(in srgb, var(--error-color, #db4437) 18%, transparent); color: var(--error-color, #db4437); }
   .let-op-tekst { color: var(--warning-color, #e6a100); }
   .stip { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -1791,7 +1791,7 @@ const CSS = `
   .nu-binnen .label { justify-content: flex-end; }
   .voorspelling { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--wo-rand); text-align: center; }
   .vs-dag .label { justify-content: center; }
-  .vs-dag .mdi { width: 22px; height: 22px; color: var(--secondary-text-color); margin: 2px 0; }
+  .vs-dag .mdi { width: 22px; height: 22px; color: var(--secondary-text-color); margin: 2px auto; }
   .vs-temp { font-size: 14px; font-weight: 500; }
   .vs-temp span { font-weight: 400; color: var(--secondary-text-color); }
   .afval { margin-top: 10px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
@@ -1829,9 +1829,9 @@ const CSS = `
   .knop, .segment button, .link, .link-knop, .stand, .lamp-knop, .schakelaar { -webkit-tap-highlight-color: transparent; }
   .knop {
     min-height: 44px; padding: 0 18px; border-radius: 22px; border: none;
-    background: var(--wo-groen); color: #fff; font: inherit; font-weight: 500; cursor: pointer;
+    background: var(--wo-groen-vol); color: #fff; font: inherit; font-weight: 500; cursor: pointer;
   }
-  .knop.licht { background: transparent; color: var(--wo-groen); border: 1px solid var(--wo-groen); }
+  .knop.licht { background: transparent; color: color-mix(in srgb, var(--wo-groen) 60%, var(--primary-text-color)); border: 1px solid var(--wo-groen); }
   .knop:disabled { opacity: .5; cursor: default; }
   .instelling { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--wo-rand); margin-top: 8px; }
   .tijdveld { min-height: 40px; border-radius: 8px; border: 1px solid var(--wo-rand); background: var(--wo-kaart); color: var(--primary-text-color); font: inherit; padding: 0 10px; color-scheme: light dark; }
@@ -1839,13 +1839,13 @@ const CSS = `
   .keuze { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-size: 15px; }
   .keuze input { width: 20px; height: 20px; margin: 0; accent-color: var(--wo-groen); }
   .knoppen { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-  .link { background: none; border: none; color: var(--primary-color); font: inherit; text-decoration: underline; cursor: pointer; }
-  .link-knop { background: none; border: none; color: var(--primary-color); font: inherit; font-size: 14px; cursor: pointer; padding: 6px 0 6px 8px; }
+  .link { background: none; border: none; color: var(--wo-link); font: inherit; text-decoration: underline; cursor: pointer; }
+  .link-knop { background: none; border: none; color: var(--wo-link); font: inherit; font-size: 14px; cursor: pointer; padding: 6px 0 6px 8px; }
 
   .segment { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--wo-rand); border-radius: 22px; overflow: hidden; }
   .segment.vier { grid-template-columns: repeat(4, 1fr); background: var(--wo-kaart); margin-top: 8px; }
   .segment button { min-height: 38px; border: none; background: transparent; color: var(--primary-text-color); font: inherit; font-size: 14px; cursor: pointer; padding: 0 4px; }
-  .segment button.actief { background: var(--wo-groen); color: #fff; }
+  .segment button.actief { background: var(--wo-groen-vol); color: #fff; }
 
   .ventilator { width: 100%; height: auto; display: block; }
   .bladen { transform-origin: 60px 60px; }
@@ -1859,7 +1859,7 @@ const CSS = `
     background: var(--wo-kaart); color: var(--primary-text-color); font: inherit; font-size: 15px; font-weight: 500;
     cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   }
-  .stand.actief { background: var(--wo-groen); border-color: var(--wo-groen); color: #fff; }
+  .stand.actief { background: var(--wo-groen-vol); border-color: var(--wo-groen-vol); color: #fff; }
   .stand:disabled { opacity: .6; cursor: default; }
   .streepjes { display: flex; gap: 3px; align-items: flex-end; height: 14px; }
   .streepjes i { width: 5px; border-radius: 2px; background: currentColor; opacity: .25; }
