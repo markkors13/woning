@@ -9,10 +9,8 @@ from custom_components.woning.afval import (
     STANDAARD_TIJD,
     AfvalInstellingen,
     bericht,
-    datum_tekst,
     ledigingen_op,
     morgen,
-    proefbericht,
 )
 
 AMS = ZoneInfo("Europe/Amsterdam")
@@ -44,17 +42,6 @@ def test_bericht():
     assert bericht(["GFT"]) == "Morgen wordt GFT opgehaald."
     assert bericht(["GFT", "Papier"]) == "Morgen worden GFT en Papier opgehaald."
     assert bericht(["GFT", "Papier", "PMD"]) == "Morgen worden GFT, Papier en PMD opgehaald."
-
-
-def test_testbericht_eerstvolgende():
-    assert proefbericht(ITEMS, date(2026, 12, 8)) == "Testmelding: op vrijdag 18 december wordt GFT opgehaald."
-    # Vandaag telt niet mee.
-    assert "maandag 21 december" in proefbericht(ITEMS, date(2026, 12, 18))
-    assert "geen lediging" in proefbericht([], date(2026, 12, 8))
-
-
-def test_datum_tekst():
-    assert datum_tekst(date(2026, 12, 23)) == "woensdag 23 december"
 
 
 def test_morgen_rond_zomertijd():

@@ -692,9 +692,6 @@ class WoningPanel extends HTMLElement {
       case "afval-opslaan":
         this._afvalOpslaan();
         break;
-      case "afval-test":
-        this._afvalTest();
-        break;
       case "vernieuw":
         this._laad();
         this._laadTab(true);
@@ -715,13 +712,6 @@ class WoningPanel extends HTMLElement {
     if (el.dataset.veld === "afval-tijd" && this._afvalConcept) {
       // Niet blurren: bij typen komt er per deel (uur, minuut) een change.
       if (/^\d{2}:\d{2}$/.test(el.value)) this._afvalConcept.tijd = el.value;
-    }
-    if (el.dataset.veld === "afval-telefoon" && this._afvalConcept) {
-      el.blur();
-      const lijst = this._afvalConcept.apparaten.filter((id) => id !== el.value);
-      if (el.checked) lijst.push(el.value);
-      this._afvalConcept.apparaten = lijst;
-      this._render();
     }
     if (el.dataset.veld === "helderheid") {
       el.blur();
@@ -1572,14 +1562,14 @@ class WoningPanel extends HTMLElement {
   _zetAfval(data) {
     this._afvalData = data;
     const i = data.instellingen;
-    this._afvalConcept = { aan: i.aan, tijd: i.tijd, apparaten: [...i.apparaten] };
+    this._afvalConcept = { aan: i.aan, tijd: i.tijd };
   }
 
   _afvalGewijzigd() {
     const i = this._afvalData?.instellingen;
     const c = this._afvalConcept;
     if (!i || !c) return false;
-    return i.aan !== c.aan || i.tijd !== c.tijd || [...i.apparaten].sort().join() !== [...c.apparaten].sort().join();
+    return i.aan !== c.aan || i.tijd !== c.tijd;
   }
 
   async _afvalOpslaan() {
@@ -1590,21 +1580,6 @@ class WoningPanel extends HTMLElement {
       this._zetAfval(await this._hass.callWS({ type: "woning/afval/zet", ...this._afvalConcept }));
       this._afvalFout = null;
       this._afvalBericht = "Opgeslagen.";
-    } catch (err) {
-      this._afvalFout = foutTekst(err);
-    }
-    this._bezig.delete("afval");
-    this._render();
-  }
-
-  async _afvalTest() {
-    this._bezig.add("afval");
-    this._afvalBericht = null;
-    this._render();
-    try {
-      const res = await this._hass.callWS({ type: "woning/afval/test", apparaten: this._afvalConcept.apparaten });
-      this._afvalFout = null;
-      this._afvalBericht = `Verstuurd: “${res.tekst}”`;
     } catch (err) {
       this._afvalFout = foutTekst(err);
     }
@@ -1631,7 +1606,7 @@ class WoningPanel extends HTMLElement {
 
   _afvalKaart() {
     const kop = `<h2>Afvalmelding</h2>
-      <p class="sub">Een dag voor een lediging van de afvalkalender een pushbericht op de gekozen telefoons, bijvoorbeeld “Morgen wordt GFT opgehaald.”</p>`;
+      <p class="sub">Een dag voor een lediging van de afvalkalender een bericht, bijvoorbeeld “Morgen wordt GFT opgehaald.”</p>`;
     if (!this._afvalData) {
       return `<section class="kaart">${kop}<p class="sub ${this._afvalFout ? "fout" : ""}">${this._afvalFout ? `Laden mislukt: ${esc(this._afvalFout)} <button class="link" data-actie="vernieuw">Opnieuw</button>` : "Laden…"}</p></section>`;
     }
@@ -1642,20 +1617,10 @@ class WoningPanel extends HTMLElement {
     const admin = this._hass?.user?.is_admin;
     const bezig = this._bezig.has("afval");
     const uit = !admin || bezig ? "disabled" : "";
-    const telefoons = this._afvalData.telefoons;
-    // Een gekozen telefoon die er niet meer is, blijft zichtbaar om uit te zetten.
-    const bekend = new Set(telefoons.map((t) => t.id));
-    const lijst = [...telefoons, ...c.apparaten.filter((id) => !bekend.has(id)).map((id) => ({ id, naam: `${id} (niet gevonden)` }))];
-    const telefoonRijen = lijst.length
-      ? lijst.map((t) => `<label class="keuze">
-          <input type="checkbox" data-veld="afval-telefoon" value="${esc(t.id)}" ${c.apparaten.includes(t.id) ? "checked" : ""} ${uit}>
-          <span>${esc(t.naam)}</span>
-        </label>`).join("")
-      : '<p class="sub">Geen telefoons met de Companion-app gevonden.</p>';
     const kalender = this._st(this._afvalData.kalender)?.attributes?.friendly_name || this._afvalData.kalender;
-    const volgende = c.aan && c.apparaten.length ? this._volgendeMelding(c.tijd) : null;
+    const volgende = c.aan ? this._volgendeMelding(c.tijd) : null;
     const gewijzigd = this._afvalGewijzigd();
-    const waarschuwing = c.aan && !c.apparaten.length ? '<p class="sub let-op-tekst">Kies minstens één telefoon.</p>' : "";
+    const configuratie = !!this._hass?.panels?.configuratie;
     return `<section class="kaart">
       ${kop}
       <div class="instelling">
@@ -1666,16 +1631,20 @@ class WoningPanel extends HTMLElement {
         <div><div class="lamp-naam">Tijdstip</div><div class="sub">De dag vóór de lediging</div></div>
         <input type="time" class="tijdveld" data-veld="afval-tijd" value="${esc(c.tijd)}" ${uit}>
       </label>
-      <div class="label boven">Telefoons</div>
-      <div class="keuzes">${telefoonRijen}</div>
-      ${waarschuwing}
+      <div class="instelling">
+        <div><div class="lamp-naam">Telefoons</div><div class="sub">${configuratie
+          ? "Wie hem krijgt, staat in Configuratie."
+          : admin
+            ? "De melding verschijnt in Home Assistant. Installeer de integratie Configuratie om hem ook op je telefoon te krijgen."
+            : "Een beheerder kiest in Configuratie wie hem krijgt."}</div></div>
+        ${configuratie ? '<button class="knop licht" data-actie="ga" data-waarde="/configuratie#meldingen">Meldingen</button>' : ""}
+      </div>
       ${volgende && !gewijzigd ? `<p class="sub">${esc(volgende)}</p>` : ""}
       ${this._afvalFout ? `<p class="sub fout">Mislukt: ${esc(this._afvalFout)}</p>` : ""}
       ${this._afvalBericht ? `<p class="sub">${esc(this._afvalBericht)}</p>` : ""}
       ${admin
         ? `<div class="knoppen">
             <button class="knop" data-actie="afval-opslaan" ${!gewijzigd || bezig ? "disabled" : ""}>Opslaan</button>
-            <button class="knop licht" data-actie="afval-test" ${!c.apparaten.length || bezig ? "disabled" : ""}>Testmelding sturen</button>
           </div>`
         : '<p class="sub">Alleen een beheerder kan dit wijzigen.</p>'}
     </section>`;
@@ -1836,9 +1805,6 @@ const CSS = `
   .knop:disabled { opacity: .5; cursor: default; }
   .instelling { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--wo-rand); margin-top: 8px; }
   .tijdveld { min-height: 40px; border-radius: 8px; border: 1px solid var(--wo-rand); background: var(--wo-kaart); color: var(--primary-text-color); font: inherit; padding: 0 10px; color-scheme: light dark; }
-  .keuzes { display: grid; gap: 2px; margin-top: 4px; }
-  .keuze { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-size: 15px; }
-  .keuze input { width: 20px; height: 20px; margin: 0; accent-color: var(--wo-groen); }
   .knoppen { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .link { background: none; border: none; color: var(--wo-link); font: inherit; text-decoration: underline; cursor: pointer; }
   .link-knop { background: none; border: none; color: var(--wo-link); font: inherit; font-size: 14px; cursor: pointer; padding: 6px 0 6px 8px; }

@@ -17,7 +17,8 @@ TIJD_PATROON = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 @dataclass
 class AfvalInstellingen:
-    """Opgeslagen in .storage; `apparaten` zijn notify-diensten (mobile_app_…)."""
+    """Opgeslagen in .storage; `apparaten` zijn de telefoons (mobile_app_…) van
+    vóór Configuratie: die neemt ze één keer over."""
 
     aan: bool = False
     tijd: str = STANDAARD_TIJD
@@ -76,27 +77,6 @@ def bericht(soorten: list[str]) -> str:
     """"Morgen wordt GFT opgehaald." of "Morgen worden GFT en Papier opgehaald."."""
     werkwoord = "wordt" if len(soorten) == 1 else "worden"
     return f"Morgen {werkwoord} {opsomming(soorten)} opgehaald."
-
-
-DAGEN = ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag")
-MAANDEN = ("januari", "februari", "maart", "april", "mei", "juni", "juli",
-           "augustus", "september", "oktober", "november", "december")
-
-
-def datum_tekst(dag: date) -> str:
-    """"vrijdag 18 december"."""
-    return f"{DAGEN[dag.weekday()]} {dag.day} {MAANDEN[dag.month - 1]}"
-
-
-def proefbericht(items: list[dict[str, Any]], vandaag: date) -> str:
-    """Tekst voor de testknop: de eerstvolgende lediging (na vandaag)."""
-    dagen = sorted({d for item in items if (d := _begindatum(item.get("start"))) and d > vandaag})
-    if not dagen:
-        return "Testmelding: de afvalmelding werkt. Er staat de komende tijd geen lediging in de kalender."
-    eerste = dagen[0]
-    soorten = ledigingen_op(items, eerste)
-    werkwoord = "wordt" if len(soorten) == 1 else "worden"
-    return f"Testmelding: op {datum_tekst(eerste)} {werkwoord} {opsomming(soorten)} opgehaald."
 
 
 def morgen(nu: datetime) -> tuple[date, datetime, datetime]:

@@ -58,17 +58,18 @@ vaatwasser meldt die niet: dan is ze geschat uit de voortgang (met "±").
 
 ## Afvalmelding
 
-Een dag voor elke lediging uit de afvalkalender (Omrin) krijgen de gekozen
-telefoons een pushbericht, bijvoorbeeld "Morgen wordt GFT opgehaald." Zijn er
-op één dag meer soorten, dan staan ze in één bericht.
+Een dag voor elke lediging uit de afvalkalender (Omrin) krijg je een bericht,
+bijvoorbeeld "Morgen wordt GFT opgehaald." Zijn er op één dag meer soorten, dan
+staan ze in één bericht.
 
-In het tabblad **Instellingen** zet je de melding aan, kies je het tijdstip
-(standaard 19:00) en welke telefoons hem krijgen: alle telefoons met de
-Companion-app (`notify.mobile_app_…`). *Testmelding sturen* stuurt meteen een
-bericht met de eerstvolgende lediging. Wijzigen kan alleen een beheerder.
+In het tabblad **Instellingen** zet je de melding aan en kies je het tijdstip
+(standaard 19:00). Welke telefoons hem krijgen, kies je in
+[Configuratie](https://github.com/markkors13/configuratie) (vanaf 0.2.0); daar kun
+je ook een testmelding sturen. Zonder die integratie verschijnt de melding alleen
+in Home Assistant. Wijzigen kan alleen een beheerder.
 
-De instellingen staan in `.storage/woning.afvalmelding`; de afvalkalender is
-die uit de opties van de integratie.
+Aan/uit en het tijdstip staan in `.storage/woning.afvalmelding`; de afvalkalender
+is die uit de opties van de integratie.
 
 ## Testen
 

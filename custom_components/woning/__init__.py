@@ -27,9 +27,10 @@ from homeassistant.helpers import (
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from .afval import TIJD_PATROON, AfvalInstellingen
-from .afvalmelding import AfvalMelding, telefoons
+from .afval import TIJD_PATROON
+from .afvalmelding import MELDING_SOORTEN, AfvalMelding
 from .apparaten import Entiteit, koppel
+from .meldingen import meld_aan, meld_af
 from .migratie import zonder_evcc
 from .const import (
     CONF_APPARATEN,
@@ -52,7 +53,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_command(hass, ws_data)
     websocket_api.async_register_command(hass, ws_afval_lees)
     websocket_api.async_register_command(hass, ws_afval_zet)
-    websocket_api.async_register_command(hass, ws_afval_test)
     # Een statisch pad kan maar één keer per HA-run geregistreerd worden.
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PANEEL_STATISCH, str(FRONTEND_MAP), cache_headers=False)]
@@ -110,10 +110,9 @@ def _melding(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     return melding
 
 
-def _afval_data(hass: HomeAssistant, melding: AfvalMelding) -> dict[str, Any]:
+def _afval_data(melding: AfvalMelding) -> dict[str, Any]:
     return {
-        "instellingen": melding.instellingen.als_dict(),
-        "telefoons": telefoons(hass),
+        "instellingen": {"aan": melding.instellingen.aan, "tijd": melding.instellingen.tijd},
         "kalender": melding.kalender,
     }
 
@@ -124,7 +123,7 @@ def ws_afval_lees(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     if melding := _melding(hass, connection, msg["id"]):
-        connection.send_result(msg["id"], _afval_data(hass, melding))
+        connection.send_result(msg["id"], _afval_data(melding))
 
 
 @websocket_api.websocket_command(
@@ -132,7 +131,6 @@ def ws_afval_lees(
         vol.Required("type"): f"{DOMAIN}/afval/zet",
         vol.Required("aan"): bool,
         vol.Required("tijd"): vol.Match(TIJD_PATROON),
-        vol.Required("apparaten"): [str],
     }
 )
 @websocket_api.require_admin
@@ -142,26 +140,8 @@ async def ws_afval_zet(
 ) -> None:
     if not (melding := _melding(hass, connection, msg["id"])):
         return
-    await melding.zet(AfvalInstellingen.uit_dict(msg))
-    connection.send_result(msg["id"], _afval_data(hass, melding))
-
-
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/afval/test", vol.Required("apparaten"): [str]}
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_afval_test(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
-    if not (melding := _melding(hass, connection, msg["id"])):
-        return
-    try:
-        tekst = await melding.test(msg["apparaten"])
-    except Exception as err:  # noqa: BLE001 - de fout hoort in het paneel
-        connection.send_error(msg["id"], "versturen_mislukt", str(err))
-        return
-    connection.send_result(msg["id"], {"tekst": tekst})
+    await melding.zet(msg["aan"], msg["tijd"])
+    connection.send_result(msg["id"], _afval_data(melding))
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -179,6 +159,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     melding = AfvalMelding(hass, entry.data.get("afval"))
     await melding.start()
     hass.data[DOMAIN] = melding
+    meld_aan(hass, DOMAIN, "Woning", MELDING_SOORTEN, melding.oude_keuzes)
+    entry.async_on_unload(lambda: meld_af(hass, DOMAIN))
     versie = (await async_get_integration(hass, DOMAIN)).version
     # Hash van het bestand in de URL: na elke wijziging laden browser en
     # Companion-app het nieuwe paneel, ook zonder ander versienummer.
